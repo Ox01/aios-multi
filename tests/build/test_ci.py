@@ -71,4 +71,6 @@ def test_github_outputs(targets: ModuleType) -> None:
     assert outputs["runner"] == "windows-latest"
     assert outputs["exe_suffix"] == ".exe"
     assert json.loads(outputs["variants"]) == ["cpu", "vulkan"]
+    assert outputs["gpu"] == "vulkan"
+    assert targets.github_outputs(targets.by_id("macos-arm64"))["gpu"] == "metal"
     assert targets.github_outputs(targets.by_id("linux-x64"))["exe_suffix"] == ""

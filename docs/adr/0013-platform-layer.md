@@ -1,6 +1,6 @@
 # ADR 0013 — Windows only, behind a platform layer
 
-**Status:** accepted · **Date:** 2026-11-05
+**Status:** accepted, build inputs amended by [ADR 0018](0018-build-targets.md) · **Date:** 2026-11-05
 
 **Context.** AIOS ships for Windows. Windows details were spread through the code:
 

@@ -86,10 +86,8 @@ The next platform is macOS on Apple Silicon, then Linux.
   keeps its database key in the Keychain should not start on an unpatched OS.
 - Reach: about 84% of observed Macs already run 15 or 26 (Homebrew analytics, September 2026:
   Tahoe 61%, Sequoia 22%, Sonoma 8%, Ventura 2%); the rest can upgrade.
-- Effort: the engines and the app target it (`CMAKE_OSX_DEPLOYMENT_TARGET`,
-  `minimumSystemVersion`), so a build made on a newer macOS still runs on 15. CI builds and tests
-  pull requests on `macos-26`, which has more runners, and runs the tests nightly on `macos-15`,
-  the minimum. Electron 33 needs macOS 11 and llama.cpp's Metal backend 13.3,
+- Effort: CI tests exactly the minimum (`macos-15` runner), and the engines target it
+  (`CMAKE_OSX_DEPLOYMENT_TARGET`). Electron 33 needs macOS 11 and llama.cpp's Metal backend 13.3,
   so 15 is above both.
 - Revisit about once a year, when Apple stops patching the oldest supported version.
 

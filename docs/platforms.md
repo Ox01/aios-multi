@@ -21,7 +21,9 @@ the single source for the build tools, packaging, the update feed and CI.
 `uv run python build/targets.py --list` shows them. Every tool that depends on the target takes
 `--target <id>` and defaults to this machine's: `build/engines/build.py`, `build/package.py`,
 `tools/release/sbom.py`, `tools/smoke_backend.py`, and the packaging config through `AIOS_TARGET`.
-Only this machine's target can be built (no cross-builds). CI runs `engines.yml` and
+Only this machine's target can be built (no cross-builds). A packaged target that does not ship
+yet is a **test build**: it carries `build/platforms/test-build.txt`, which lets the app and the
+backend start on that OS and makes the app say it is a test build at every start. CI runs `engines.yml` and
 `package.yml` once per target from `ci.yml`. How the folders fit together:
 [build/README.md](../build/README.md).
 

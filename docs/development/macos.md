@@ -71,7 +71,38 @@ prompt, and the screens use macOS wording (Keychain, FileVault, ⌘K). macOS is 
 so the installed app and the backend's desktop profile refuse to start; development and test
 profiles run. The browser preview shows the macOS wording with `?platform=macos`.
 
+## 4. A test build of the app
+
+macOS does not ship yet, so a packaged app is a **test build**: it says so at every start and
+must not be used with real data. It is unsigned until Developer ID signing and notarisation are
+set up (ADR 0018, D2), and it does not update itself.
+
+On a Mac with the tools above:
+
+```bash
+pnpm package:mac     # engines (cpu, metal), backend, UI, then apps/desktop/release/AIOS-<version>-arm64.dmg and .zip
+```
+
+CI builds the same as the `aios-macos-arm64-unsigned` artefact of the `macos-arm64 package` job.
+
+To open it: open the disk image, drag AIOS to Applications, then clear the download quarantine
+that macOS puts on unsigned apps:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/AIOS.app
+```
+
+If macOS still refuses to open it ("damaged"), give it an ad-hoc signature first (untested guess,
+needed if the build's own ad-hoc signatures did not survive packaging):
+
+```bash
+codesign --force --deep --sign - /Applications/AIOS.app
+```
+
+The evidence verifier ships inside the app: `/Applications/AIOS.app/Contents/Resources/verifier/aios-verify.sh export.zip`.
+
 ## What is not there yet
 
-- Metal builds of the engines.
-- An app bundle and a disk image (unsigned at first; signing and notarisation are ADR 0018, D2).
+- Signing and notarisation (ADR 0018, D2), and with them auto-update.
+- Engines that die with the backend when it is killed outright (ADR 0018, D1).
+- Removing data on uninstall and the offline model package next to the installer (ADR 0018, D4).

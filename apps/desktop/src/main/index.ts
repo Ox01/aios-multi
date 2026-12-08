@@ -7,6 +7,7 @@ import { createMainWindow, createStartupWindow } from "./window.js";
 import { initUpdater } from "./updater.js";
 import { configureLogFile, log } from "./logging.js";
 import { disableBackgroundNetworking } from "./chromium.js";
+import { isTestBuild, TEST_BUILD_NOTICE } from "./testBuild.js";
 
 // Before anything else: no Chromium traffic of its own (C-01, AC-21).
 disableBackgroundNetworking(app.commandLine);
@@ -45,11 +46,16 @@ app.whenReady().then(async () => {
   const menu = currentPlatform().applicationMenu();
   if (menu) Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
   // The installed app runs only on an OS AIOS ships for (Windows). Development builds may run
-  // elsewhere so the code can be worked on, but they are never shipped.
+  // elsewhere so the code can be worked on, and so may a test build of a port (ADR 0018), which
+  // says so at every start.
   if (app.isPackaged && !currentPlatform().shipped) {
-    dialog.showErrorBox("AIOS", "This version of AIOS runs on Windows only.");
-    app.quit();
-    return;
+    if (!isTestBuild()) {
+      dialog.showErrorBox("AIOS", "This version of AIOS runs on Windows only.");
+      app.quit();
+      return;
+    }
+    log("app.test_build", { component: "main" });
+    await dialog.showMessageBox({ type: "warning", title: "AIOS", ...TEST_BUILD_NOTICE, buttons: ["OK"] });
   }
   const backend = await runStartup({
     showStarting: () => void showStarting(),

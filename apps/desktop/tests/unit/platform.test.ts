@@ -7,7 +7,8 @@ vi.mock("electron", () => ({}));
 const SRC = path.join(import.meta.dirname, "../../src");
 const PLATFORM_DIR = path.join(SRC, "main", "platform");
 // Reading the OS or naming Windows-only programs and variables belongs in src/main/platform/.
-const OS_SPECIFIC = /process\.platform|\.exe\b|SystemRoot|LOCALAPPDATA|taskkill|Scripts["/\\]/;
+const OS_SPECIFIC =
+  /process\.platform|\.exe\b|SystemRoot|LOCALAPPDATA|taskkill|Scripts["/\\]|darwin|Contents\/|\/Library\/|process\.kill\(-|SIGKILL/;
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

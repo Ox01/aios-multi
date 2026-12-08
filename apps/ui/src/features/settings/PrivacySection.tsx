@@ -15,7 +15,8 @@ import { Advanced } from './shared'
 import { MaskingSection } from './MaskingSection'
 import { platform } from '@/lib/platform'
 
-const LIMITS = [
+/** Read while rendering: the OS is chosen before the first render, after modules load. */
+const limits = () => [
   `A harmful program running under your ${platform.account} can read what you can read, including your conversations. AIOS cannot stop it.`,
   `If this computer is lost or stolen, your conversations are only as safe as your ${platform.signIn}. Turn on ${platform.diskEncryption} in ${platform.os} to protect the whole disk.`,
   'The activity record is kept only on this computer and is not independently certified. Someone in full control of this computer could replace it.',
@@ -208,7 +209,7 @@ export function PrivacySection() {
 
       <SettingGroup title="What AIOS cannot protect you from" description="Three limits worth knowing.">
         <SettingPanel>
-          <NumberedList items={LIMITS.map((text) => ({ title: <span className="font-normal text-ink-soft">{text}</span> }))} />
+          <NumberedList items={limits().map((text) => ({ title: <span className="font-normal text-ink-soft">{text}</span> }))} />
         </SettingPanel>
       </SettingGroup>
 

@@ -1,5 +1,6 @@
-import { Health, SupportBundle, SystemInfo, SystemStatus } from "@aios/bridge-contract";
+import { Health, PlatformId, SupportBundle, SystemInfo, SystemStatus } from "@aios/bridge-contract";
 import { openExternalConfirmed } from "../links.js";
+import { currentPlatform } from "../platform/index.js";
 import { pickSaveTarget } from "./dialogs.js";
 import type { Handler } from "./index.js";
 
@@ -11,6 +12,8 @@ function bundleName(now = new Date()): string {
 }
 
 export const systemHandlers: Record<string, Handler> = {
+  /** Never reaches the backend: the OS comes from main's platform layer. */
+  "system.platform": async () => PlatformId.parse(currentPlatform().id),
   "system.health": async (b) => Health.parse(await b.client.request("GET", "/health")),
   "system.status": async (b) => SystemStatus.parse(await b.client.request("GET", "/system/status")),
   "system.info": async (b) => SystemInfo.parse(await b.client.request("GET", "/system/info")),

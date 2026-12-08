@@ -14,12 +14,14 @@ export const windows: DesktopPlatform = {
         args: [],
         // Only what Windows and the data folder need; nothing else from the user's environment.
         env: { SystemRoot: process.env.SystemRoot ?? "", LOCALAPPDATA: process.env.LOCALAPPDATA ?? "" },
+        detached: false,
       };
     }
     return {
       cmd: path.join(repoRoot, ".venv", "Scripts", "python.exe"),
       args: ["-m", "aios_backend"],
       env: { ...process.env, PYTHONUNBUFFERED: "1" },
+      detached: false, // taskkill /T stops the tree
     };
   },
 

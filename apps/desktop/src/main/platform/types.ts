@@ -1,10 +1,13 @@
 import type { ChildProcess } from "node:child_process";
+import type { PlatformId } from "@aios/bridge-contract";
 
 /** How main starts the backend: program, arguments and the (minimal) environment it gets. */
 export interface BackendCommand {
   cmd: string;
   args: string[];
   env: NodeJS.ProcessEnv;
+  /** Start it in its own process group (POSIX), so the whole tree can be stopped together. */
+  detached: boolean;
 }
 
 export interface BackendLocation {
@@ -18,11 +21,12 @@ export interface BackendLocation {
 
 /**
  * Everything in Electron main that depends on the operating system. AIOS ships for Windows only;
- * another OS is added by writing one more implementation next to `windows.ts` (docs/platforms.md).
+ * another OS is added by writing one more implementation next to `windows.ts` (docs/platforms.md);
+ * a POSIX one reuses `posix.ts`.
  */
 export interface DesktopPlatform {
-  /** Same ids as the Python platform layer: "windows", later e.g. "macos", "linux". */
-  readonly id: string;
+  /** Same ids as the Python platform layer and build/targets.json. */
+  readonly id: PlatformId;
   /** True only for an OS AIOS ships for. The installed app refuses to start on any other. */
   readonly shipped: boolean;
   backendCommand(where: BackendLocation): BackendCommand;

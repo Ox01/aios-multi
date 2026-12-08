@@ -108,8 +108,6 @@ export function backupStatus(settings: Pick<Settings, 'last_backup_at' | 'backup
   return { tone: 'ok', label: `Backed up ${when}`, detail: settings.backup_location ? `To ${settings.backup_location}` : '' }
 }
 
-/** Windows shortcut labels (the product is a Windows application). */
-export const KEYS = { search: 'Ctrl K', settings: 'Ctrl ,', sidebar: 'Ctrl \\' }
 
 /** The promise AIOS makes everywhere, in the one wording agreed on 12 November 2026. */
 export const PROMISE = 'Nothing leaves this computer unless you say so.'

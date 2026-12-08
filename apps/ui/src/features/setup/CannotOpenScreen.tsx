@@ -9,7 +9,8 @@ import { Disclosure, IconTile, Plate, SetupFrame, StepBody, StepHeading } from '
 import { platform } from '@/lib/platform'
 
 /** The AIOS data folder as the design shows it: without the trailing separator. */
-const DATA_FOLDER = platform.folders.root.slice(0, -platform.sep.length)
+/** Read while rendering: the OS is chosen before the first render, after modules load. */
+const dataFolder = () => platform.folders.root.slice(0, -platform.sep.length)
 
 /**
  * Shown full-screen at start-up when Windows no longer holds the keys for
@@ -70,7 +71,7 @@ export function CannotOpenScreen() {
               rows={[
                 { k: 'What happened', v: `AIOS asked ${platform.keyStore} for its keys at start-up and ${platform.os} returned no entry for this account.` },
                 { k: 'Keys affected', v: `The database key and the signing key for the activity record. ${platform.os} protects both for one ${platform.account} on one computer.` },
-                { k: 'Your data', v: <>The encrypted database (<Mono className="text-ink">chats.db</Mono>) is still in <Mono className="break-all text-ink">{DATA_FOLDER}</Mono>. Without the database key it cannot be read.</> },
+                { k: 'Your data', v: <>The encrypted database (<Mono className="text-ink">chats.db</Mono>) is still in <Mono className="break-all text-ink">{dataFolder()}</Mono>. Without the database key it cannot be read.</> },
                 { k: 'Why a backup works', v: `A backup carries the same keys, wrapped with your recovery key. Restoring unwraps them and stores them with ${platform.os} again.` },
               ]}
             />

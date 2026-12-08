@@ -134,7 +134,7 @@ jobs:
   engines-macos-arm64:                           # not a required check until macOS ships
     name: macos-arm64 engines
     uses: ./.github/workflows/engines.yml
-    with: { target: macos-arm64 }                # cpu and metal; the runner may have no usable GPU
+    with: { target: macos-arm64, one_job: true }   # cpu and metal in one job (macOS runners are scarce); the runner may have no usable GPU
 
   package-win-x64:
     name: win-x64 package

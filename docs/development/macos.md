@@ -1,7 +1,8 @@
 # Developing on macOS
 
 macOS on Apple silicon is a build target (`macos-arm64` in `build/targets.json`) that is being
-ported ([ADR 0018](../adr/0018-build-targets.md)) and does not ship yet. Development and the tests
+ported ([ADR 0018](../adr/0018-build-targets.md)) and does not ship yet. It needs **macOS 15
+(Sequoia) or later** on an Apple silicon Mac (ADR 0018, D7); Intel Macs are not supported. Development and the tests
 run here: CI runs the Python, TypeScript and end-to-end suites on a macOS runner. The desktop app
 runs on the development fallback platform until the macOS platform layer lands, and there is no
 installer yet.

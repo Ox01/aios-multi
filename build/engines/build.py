@@ -62,9 +62,9 @@ GPU_FLAGS = {
 # (CMake's default build rpath is the absolute build folder, which does not exist after install).
 POSIX_RPATH = {"macos": "@loader_path", "linux": "$ORIGIN"}
 
-# Oldest macOS the engines run on. Interim value until the minimum macOS version is decided
-# (ADR 0018, D7); without it the engines would require the build machine's macOS.
-MACOS_DEPLOYMENT_TARGET = "13.3"
+# Oldest macOS the engines run on: AIOS's minimum, macOS 15 Sequoia (ADR 0018, D7). Without it they
+# would require the build machine's macOS.
+MACOS_DEPLOYMENT_TARGET = "15.0"
 
 
 @dataclass(frozen=True)

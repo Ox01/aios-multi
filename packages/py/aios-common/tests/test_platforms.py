@@ -1,5 +1,6 @@
 """The platform layer: Windows ships, other OSes run dev tools only, and no OS checks leak out."""
 
+import importlib
 import re
 import sys
 from pathlib import Path
@@ -99,7 +100,8 @@ def test_memory_is_what_is_installed_not_what_windows_can_use(
 
 @pytest.mark.skipif(sys.platform != "win32", reason="reads this Windows machine")
 def test_installed_memory_is_at_least_the_usable_memory() -> None:
-    from aios_common.platforms.windows import hardware
+    # The module, not the hardware() function the package also exports under that name.
+    hardware = importlib.import_module("aios_common.platforms.windows.hardware")
 
     usable = hardware._usable_bytes()
     assert usable > 0
@@ -122,7 +124,7 @@ def test_elsewhere_models_live_in_the_data_folder(
 
 def test_posix_children_get_a_private_minimal_environment(tmp_path: Path) -> None:
     env = PosixPlatform.child_env(GenericPlatform(), tmp_path / "bin", tmp_path / "tmp")
-    assert env["PATH"].split(":")[0] == str(tmp_path / "bin")
+    assert env["PATH"].startswith(f"{tmp_path / 'bin'}:")  # its own folder first
     assert {env["HOME"], env["TMPDIR"], env["XDG_CONFIG_HOME"]} == {str(tmp_path / "tmp")}
     assert not any(k.startswith(("LD_", "DYLD_")) for k in env)  # libraries come from rpath
     assert GenericPlatform.orphan_parent_pid == 1

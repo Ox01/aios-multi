@@ -53,8 +53,8 @@ Set up your machine, then run the app, with the guide for your OS:
 | OS | Guide | What works there today |
 | --- | --- | --- |
 | Windows 10 and 11 | [docs/development/windows.md](docs/development/windows.md) | Everything: development, tests, installer (`pnpm package:win`) |
-| Linux | [docs/development/linux.md](docs/development/linux.md) | Development and tests (the CI runs here); no installer yet |
-| macOS (Apple silicon) | [docs/development/macos.md](docs/development/macos.md) | Development and tests (CI runs them on macOS); no installer yet |
+| Linux (x86-64) | [docs/development/linux.md](docs/development/linux.md) | Development and tests (the CI runs here); a test build as an unpacked folder and `.tar.gz` |
+| macOS (Apple silicon) | [docs/development/macos.md](docs/development/macos.md) | Development and tests (CI runs them on macOS); an unsigned test build (disk image) |
 
 The same tools everywhere: Git, Node.js **22** (`.nvmrc`; Node 23+ breaks Electron's install),
 pnpm 9.12.0 (through corepack, pinned in `package.json`) and uv (installs Python 3.12). Then:

@@ -78,3 +78,21 @@ describe("macOS packaging (unsigned test build)", () => {
     expect(windows.extraResources.map((r) => r.to)).not.toContain("test-build.txt");
   });
 });
+
+describe("Linux packaging (test build until the package formats are decided)", () => {
+  it("makes an unpacked folder and a .tar.gz, with the verifier and the sandbox profile", async () => {
+    const config = (await configFor("linux-x64")) as Record<string, any>;
+    expect(config.linux.target).toEqual([
+      { target: "dir", arch: ["x64"] },
+      { target: "tar.gz", arch: ["x64"] },
+    ]);
+    expect(config.linux.executableName).toBe("aios");
+    expect(config.linux.artifactName).toBe("aios-${version}-${arch}.${ext}");
+    const to = config.extraResources.map((r: Resource) => r.to);
+    expect(to).toEqual(
+      expect.arrayContaining(["verifier/aios-verify.sh", "apparmor-aios", "llama/vulkan", "test-build.txt"]),
+    );
+    for (const r of config.extraResources as Resource[])
+      if (r.from.includes("platforms/linux")) expect(existsSync(path.join(DESKTOP, r.from)), r.from).toBe(true);
+  });
+});

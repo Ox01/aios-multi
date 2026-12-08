@@ -1,40 +1,64 @@
-# Platforms: Windows now, other operating systems later
+# Platforms: one repository, every operating system
 
-AIOS ships for **Windows 10 and 11 only**. All code that depends on the operating system sits
-behind one platform layer per language, so a later port to macOS or Linux adds one file per layer
-and leaves the rest of the code unchanged. Tests fail if OS-specific code appears outside these
-layers.
+AIOS ships for **Windows 10 and 11**. macOS (Apple silicon) and Linux are being ported from the
+same repository ([ADR 0018](adr/0018-build-targets.md)). Everything that depends on the operating
+system lives in two kinds of place, and tests fail if it appears anywhere else:
 
-## The three layers
+- **Platform layers**, one per language, for the code that runs (ADR 0013).
+- **Build targets** and `build/platforms/<os>/`, for how the app is built, packaged and signed.
 
-| Layer | Where | Windows implementation | What it decides |
+## Build targets
+
+A build target is an operating system plus an architecture. `build/targets.json` lists them; it is
+the single source for the build tools, packaging, the update feed and CI.
+
+| Target | Platform id | Engine variants | Status |
 | --- | --- | --- | --- |
-| Python (backend) | `packages/py/aios-common/src/aios_common/platforms/` | `windows/` (`hardware.py`, `job.py`); shared: `posix.py` (macOS and Linux), `nvml.py`, `smbios.py` | Data folder, the key store the app must use, reading the hardware, how the engine is started and tied to the backend (program suffix, minimal environment, kill-on-close job, orphan detection) |
-| Electron main | `apps/desktop/src/main/platform/` | `windows.ts` | How the backend starts (program, environment), stopping its process tree |
-| UI wording | `apps/ui/src/lib/platform/` | `windows.ts` | Every OS word the screens show: key store name, folders, disk encryption, installer |
+| `win-x64` | `windows` | `cpu`, `vulkan` | shipped |
+| `macos-arm64` | `macos` | `cpu`, `metal` | not shipped |
+| `linux-x64` | `linux` | `cpu`, `vulkan` | not shipped |
 
-All three use the same platform ids: `windows` today; `macos` or `linux` later.
+`uv run python build/targets.py --list` shows them. Every tool that depends on the target takes
+`--target <id>` and defaults to this machine's: `build/engines/build.py`, `build/package.py`,
+`tools/release/sbom.py`, `tools/smoke_backend.py`, and the packaging config through `AIOS_TARGET`.
+Only this machine's target can be built (no cross-builds). CI runs `engines.yml` and
+`package.yml` once per target from `ci.yml`. How the folders fit together:
+[build/README.md](../build/README.md).
+
+## The three platform layers
+
+| Layer | Where | Windows | Shared by macOS and Linux | What it decides |
+| --- | --- | --- | --- | --- |
+| Python (backend) | `packages/py/aios-common/src/aios_common/platforms/` | `windows/` (`hardware.py`, `job.py`) | `posix.py`; also `nvml.py`, `smbios.py` | Data, operator and models folders, the key store the app must use, the hardware, the GPU engine build, how engines start and die with the backend (program suffix, minimal environment, kill-on-close job, orphans) |
+| Electron main | `apps/desktop/src/main/platform/` | `windows.ts` | `posix.ts` | How the backend starts (program, environment) and how its process tree stops; the platform id the UI gets |
+| UI wording | `apps/ui/src/lib/platform/` | `windows.ts` | | Every OS word the screens show: key store, folders, disk encryption, installer, shortcuts, verifier command; the GPU build |
+
+All three use the platform ids of `build/targets.json`: `windows`, `macos`, `linux`.
 
 Each code layer also has a **development fallback** called `generic`. It lets developers and CI
-run the dev and test profiles, the CLI, `pnpm dev:desktop` and all tests on Linux or macOS. It
-is never shipped:
+run the dev and test profiles, the CLI, `pnpm dev:desktop` and all tests on an OS whose port is
+not finished. It is never shipped:
 
 - The Python desktop profile raises `UnsupportedPlatform` on it.
 - The installed Electron app shows "This version of AIOS runs on Windows only" and quits.
+- The UI keeps the Windows wording for it.
 
 **The rule for everyone else:** never check the OS yourself. Ask the layer:
 
 - Python: `aios_common.platforms.current()`
 - Electron main: `currentPlatform()`
-- UI: `platform` from `@/lib/platform`
+- UI: `platform` from `@/lib/platform`, read while rendering (it is chosen before the first
+  render from `system.platform()`)
 
 ## What the guards check
 
 | Test | Fails when |
 | --- | --- |
-| `packages/py/aios-common/tests/test_platforms.py` | `winreg`, `windll`, `sys.platform`, `os.name`, `LOCALAPPDATA` or `XDG_` appear in backend or shared code outside `platforms/`; the Windows key store check is missing |
-| `apps/desktop/tests/unit/platform.test.ts` | `process.platform`, `.exe`, `SystemRoot`, `LOCALAPPDATA` or `taskkill` appear in `src/` outside `src/main/platform/` |
-| `apps/ui/tests/platformWording.test.ts` | Windows wording (Credential Manager, `%LOCALAPPDATA%`, BitLocker, Setup.exe, "Windows user", and so on) and macOS or Linux wording (Keychain, FileVault, GNOME Keyring, ⌘ and so on) or shortcut labels appear in `src/` outside `lib/platform/` (the browser simulation's sample data is allowed) |
+| `packages/py/aios-common/tests/test_platforms.py` | `winreg`, `windll`, `sys.platform`, `os.name`, `LOCALAPPDATA`, `XDG_`, `darwin`, `Library/Application Support`, `/etc/aios` or `sysctl` appear in backend or shared code outside `platforms/`; the Windows key store check is missing |
+| `apps/desktop/tests/unit/platform.test.ts` | `process.platform`, `.exe`, `SystemRoot`, `LOCALAPPDATA`, `taskkill`, `darwin`, `Contents/`, `/Library/` or a process-group kill appear in `src/` outside `src/main/platform/` |
+| `apps/ui/tests/platformWording.test.ts` | Windows, macOS or Linux wording (Credential Manager, `%LOCALAPPDATA%`, BitLocker, Keychain, FileVault, GNOME Keyring, the Command key sign, and so on) or shortcut labels appear in `src/` outside `lib/platform/` (the browser simulation's sample data is allowed) |
+| `tests/build/test_targets.py`, `apps/desktop/tests/unit/targets.test.ts` | `build/targets.json` breaks its schema, or a target's `shipped` or GPU build disagrees with the Python or Electron layer, or a shipped target has no shipping SQLCipher pin |
+| `tests/build/test_ci.py` | A shipped target is not built and packaged in CI, or a required check names a job that does not exist |
 
 ## What is the same on every OS
 
@@ -43,38 +67,47 @@ These need no change for a port:
 - The API, the bridge contract, the database and its migrations.
 - The Project Package, Recovery Package and Evidence Wire Format contracts.
 - The screens.
-- The model catalogue and the tier rule (`apps/models/hardware.py: recommended_tier`).
+- The model catalogue.
 
-File paths are built with `pathlib` and `node:path`, never with hard-coded separators.
+File paths are built with `pathlib` and `node:path`, never with hard-coded separators. One known
+difference is not hidden behind a layer yet: on Apple silicon the graphics processor shares the
+system memory (`Hardware.unified_memory`), which the fit rule (`apps/models/fit.py`) has to treat
+as one budget.
 
 ## Adding another OS (checklist)
 
-1. **Python:** add `platforms/<os>/` implementing `Platform` (on `PosixPlatform` for a POSIX system):
+1. **Build target:** add an entry per architecture (`<os>-<arch>`) to `build/targets.json`, with
+   `shipped: false`.
+2. **Python:** add `platforms/<os>/` implementing `Platform` (on `PosixPlatform` for a POSIX system):
    - `data_dir`, `operator_dir` and `installed_models_dir` (default: the data folder);
    - `hardware` (set `unified_memory` where the graphics processor shares the system memory);
    - `keyring_backend`: for example `keyring.backends.macOS.Keyring`, or the Secret Service backend on Linux;
-   - `gpu_build`: the engine build for the graphics card (`vulkan`, `metal`), as in `build/targets.json`;
-   - engine processes: `exe_suffix`, `child_env` (minimal environment, IPC-32), `kill_on_close_job` (the engine dies with the backend, IPC-50; Windows uses a Job Object) and `orphan_parent_pid` (IPC-52).
+   - `gpu_build`: the engine build for the graphics card, as in `build/targets.json`;
+   - engine processes: `exe_suffix`, `child_env` (minimal environment, IPC-32), `kill_on_close_job`
+     (the engine dies with the backend, IPC-50; Windows uses a Job Object) and `orphan_parent_pid` (IPC-52).
 
-   Register it in `_BY_SYS_PLATFORM` and `_BY_ID` in `platforms/__init__.py`. Keep `shipped = False` until step 7.
-2. **Electron main:** add `src/main/platform/<os>.ts` implementing `DesktopPlatform`:
+   Register it in `_BY_SYS_PLATFORM` and `_BY_ID` in `platforms/__init__.py`.
+3. **Electron main:** add `src/main/platform/<os>.ts` implementing `DesktopPlatform`:
    - the packaged backend program and its minimal environment;
    - the dev Python path;
-   - how to stop the process tree (a POSIX system: spawn `detached` and use `stopProcessGroup` from `posix.ts`).
+   - how to stop the process tree (POSIX: spawn `detached` and use `stopProcessGroup` from `posix.ts`).
 
    Register it in `BY_NODE_PLATFORM`.
-3. **UI:** add `apps/ui/src/lib/platform/<os>.ts` (the OS's `PlatformText`: wording, folders, shortcuts, verifier command, GPU build) and register it in `PLATFORM_TEXT`. The UI picks it before the first render from `system.platform()`, which Electron main answers from its platform layer; the browser preview takes `?platform=<id>`.
-4. **Build** (targets: [ADR 0018](adr/0018-build-targets.md)):
-   - `build/targets.json`: an entry for each architecture (`<os>-<arch>`), with `shipped: false`.
-     `uv run python build/targets.py --list` shows them; build tools take `--target <id>`.
-   - `build/engines/llama/manifest.json`: add a `platforms.<os>` entry with pinned zips, digests and the binary name.
-   - `build/sqlcipher/pin.json`: the SQLCipher build for each of those targets; `ships: true` and
-     its `cipher_version` before the target ships.
-   - `tools/release/sbom.py --target <id>`: needs nothing new once the two files above have the target.
-   - `build/backend/backend.spec`: the binary name.
-   - `build/platforms/<os>/electron-builder.mjs`: the OS's packaging (installer, icons, signing), merged by `apps/desktop/electron-builder.config.mjs`.
-   - Root `package.json`: a `package:<os>` script.
-   - Signing and notarisation for that OS.
-5. **CI:** run the `py-unit`, `ts-unit` and `e2e` jobs on that OS's runner; they already run on Ubuntu with the `generic` fallback. Add a packaging job.
-6. **Security review:** the key store, file permissions on the data folder, and the threat-model limits shown in Settings > About. Have them reviewed (CODEOWNERS covers all three layers).
-7. Set `shipped = True` in both code layers and in `build/targets.json` (tests check they agree). Update the "runs on Windows only" message and this page.
+4. **UI:** add `apps/ui/src/lib/platform/<os>.ts` (the OS's `PlatformText`) and register it in
+   `PLATFORM_TEXT`. The browser preview shows it with `?platform=<id>`.
+5. **Build:**
+   - `build/engines/build.py`: the OS's CMake flags and shipped files, and any new GPU variant;
+   - `build/sqlcipher/pin.json` (with `services/backend/pyproject.toml` and `uv.lock`): the
+     SQLCipher build for each target; `ships: true` and its `cipher_version` before it ships;
+   - `build/platforms/<os>/electron-builder.mjs`: installer, icons and signing, merged by
+     `apps/desktop/electron-builder.config.mjs`;
+   - root `package.json`: a `package:<os>` script.
+6. **CI:** add the target's `engines` and `package` jobs to `ci.yml`, and its runner to the
+   `py-unit`, `ts-unit` and `e2e` matrices. Signing and notarisation go in `release.yml`.
+7. **Security review:** the key store, file permissions on the data folder, and the threat-model
+   limits shown in Settings > About (CODEOWNERS covers all three layers and `build/`).
+8. **Ship:** set `shipped = True` in both code layers and in `build/targets.json` (tests check
+   they agree), add the target's checks to `tools/github/main-ruleset.json`, and update the "runs
+   on Windows only" message and this page.
+
+Setting up a development machine: [docs/development/](development/) (Windows, Linux, macOS).

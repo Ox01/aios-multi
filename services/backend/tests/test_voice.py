@@ -694,9 +694,9 @@ def test_the_engine_is_started_once_after_the_model_download(tmp_path: Path) -> 
     async def body() -> None:
         await m.startup()
         m.downloader.start()
-        for _ in range(200):
+        for _ in range(200):  # until the program is running, not only asked for
             await asyncio.sleep(0.02)
-            if starts.started:
+            if starts.made:
                 break
         assert starts.started == ["cpu"]
         warmed = starts.made[0]

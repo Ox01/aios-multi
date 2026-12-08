@@ -315,8 +315,8 @@ def test_d06_safe_mode_waits_for_the_answer_in_progress(tmp_path: Path) -> None:
             await m.set_safe_mode(True)
             await asyncio.sleep(0.2)
             assert gpu.alive()  # not cut off mid-answer
-        await until(lambda: not gpu.alive())
-        assert c.engine is ComponentState.NOT_STARTED
+        # The process ends a moment before the manager records it.
+        await until(lambda: not gpu.alive() and c.engine is ComponentState.NOT_STARTED)
 
     run(fakes, m, body)
 

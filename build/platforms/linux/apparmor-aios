@@ -1,0 +1,16 @@
+# AppArmor profile for an AIOS test build on Ubuntu 23.10 and later (ADR 0018).
+#
+# Those releases stop unprivileged programs from creating user namespaces, which Electron's
+# sandbox needs, so AIOS would not start. AIOS never runs with --no-sandbox. Either make
+# chrome-sandbox setuid root (see docs/development/linux.md), or install this profile:
+#   1. replace /opt/AIOS/aios below with where the aios program is;
+#   2. sudo cp apparmor-aios /etc/apparmor.d/aios && sudo apparmor_parser -r /etc/apparmor.d/aios
+# It allows exactly that program to create user namespaces; nothing else changes.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile aios /opt/AIOS/aios flags=(unconfined) {
+  userns,
+
+  include if exists <local/aios>
+}

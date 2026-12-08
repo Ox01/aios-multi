@@ -125,11 +125,9 @@ jobs:
 
   package-linux-x64:
     name: linux-x64 package
-    needs: [py-unit]
+    needs: [py-unit, engines-linux-x64]
     uses: ./.github/workflows/package.yml
-    with:
-      target: linux-x64
-      package: false                             # backend build and smoke test only, until Linux has packaging
+    with: { target: linux-x64 }                  # test build: unpacked folder and .tar.gz (ADR 0018, D3)
 
   audit:
     runs-on: ubuntu-latest

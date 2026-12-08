@@ -90,8 +90,36 @@ uv run python tools/smoke_backend.py
 
 The smoke test checks that the evidence writer starts and enforces its token, and that the
 backend program starts and then refuses this OS with the platform error, as it must until Linux
-ships. There is no installer for Linux yet: the package formats are an open decision (ADR 0018,
-D3), so do not run `pnpm package:linux`.
+ships.
+
+## 5. A test build of the app
+
+Linux does not ship yet, so a packaged app is a **test build**: it says so at every start and
+must not be used with real data. Until the package formats are decided (ADR 0018, D3) it is an
+unpacked folder and a `.tar.gz` of it, with no auto-update.
+
+```bash
+pnpm package:linux   # engines (cpu, vulkan), backend, UI, then apps/desktop/release/aios-<version>-x64.tar.gz
+```
+
+The `vulkan` engines need the Vulkan SDK (`VULKAN_SDK` set; CI installs the LunarG version
+pinned in `build/engines/llama/manifest.json`). CI builds the same as the
+`aios-linux-x64-unsigned` artefact of the `linux-x64 package` job.
+
+Unpack it anywhere and run `./aios`. On **Ubuntu 23.10 and later** the Electron sandbox cannot
+start as an ordinary program, and AIOS never runs without it. Use one of:
+
+```bash
+# the sandbox helper setuid root (as a .deb package would install it)
+sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox
+```
+
+```bash
+# or the AppArmor profile that ships with the build (edit the path in it first)
+sudo cp resources/apparmor-aios /etc/apparmor.d/aios && sudo apparmor_parser -r /etc/apparmor.d/aios
+```
+
+The evidence verifier ships inside the app: `resources/verifier/aios-verify.sh export.zip`.
 
 ## Troubleshooting
 

@@ -18,7 +18,7 @@
     "node": "darwin",
     "py": "darwin",
     "arch": "arm64",
-    "runner": "macos-26",
+    "runner": "macos-15",
     "engines": { "variants": ["cpu", "metal"], "gpu": "metal" },
     "package": ["dmg", "zip"],
     "sign": null,

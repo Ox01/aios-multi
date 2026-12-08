@@ -66,23 +66,23 @@
             "integration_id": 15368
           },
           {
-            "context": "llama-linux",
+            "context": "linux-x64 engines / llama cpu",
             "integration_id": 15368
           },
           {
-            "context": "llama-windows (cpu)",
+            "context": "win-x64 engines / llama cpu",
             "integration_id": 15368
           },
           {
-            "context": "llama-windows (vulkan)",
+            "context": "win-x64 engines / llama vulkan",
             "integration_id": 15368
           },
           {
-            "context": "backend-linux-build",
+            "context": "linux-x64 package / build",
             "integration_id": 15368
           },
           {
-            "context": "package-windows",
+            "context": "win-x64 package / build",
             "integration_id": 15368
           },
           {

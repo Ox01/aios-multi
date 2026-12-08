@@ -20,8 +20,9 @@ Settings that cannot live in the repository. Do once, as an organisation owner o
    ```
    This creates the ruleset `protect-main`: no direct pushes or force-pushes, pull request with one
    approval, **code-owner review required**, conversations resolved, and all CI jobs green
-   (`py-lint`, `py-unit` ×2, `ts-lint`, `ts-unit` ×2, `e2e` ×2, `llama-linux`, `llama-windows` ×2,
-   `package-windows`, `audit`).
+   (`py-lint`, `py-unit` ×2, `ts-lint`, `ts-unit` ×2, `e2e` ×2, `linux-x64 engines / llama cpu`,
+   `win-x64 engines / llama cpu` and `/ llama vulkan`, `linux-x64 package / build`,
+   `win-x64 package / build`, `audit`).
    The same can be done by hand under Settings → Rules → Rulesets.
 5. **Merge settings.** Settings → General → Pull requests: allow squash merging; turn on
    "Automatically delete head branches".
@@ -47,7 +48,7 @@ Settings that cannot live in the repository. Do once, as an organisation owner o
   or the deputy approves.
 - **B-02 step one**: open a PR that breaks a test. `py-unit (ubuntu-latest)` and
   `py-unit (windows-latest)` go red and the PR cannot merge.
-- **B-02 step two**: the `package-windows` job uploads the artefact `aios-windows-unsigned` with
+- **B-02 step two**: the `win-x64 package` job uploads the artefact `aios-win-x64-unsigned` with
   `backend.exe` and `AIOS Setup x.y.z.exe` (kept 14 days).
 - **B-02 lock files**: add a dependency to a `pyproject.toml` or `package.json` without relocking;
   `py-lint` (`uv lock --check`) or `pnpm install --frozen-lockfile` fails.

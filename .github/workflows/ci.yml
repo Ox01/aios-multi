@@ -1,10 +1,12 @@
-# CI for the Windows desktop app (B-02, B-05).
+# CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0018, build/targets.json).
 #   lint + unit tests on Linux AND Windows   (B-02 step one; M-23: never Windows-only Python)
-#   llama-server built from pinned source + patch, engine tests (D-03)
-#   backend.exe + installer on Windows       (B-02 step two)
+#   per target, engines.yml: llama-server and whisper-server from pinned source + patch, engine
+#     and voice engine tests (D-03, ADR 0016)
+#   per target, package.yml: backend + evidence writer build and smoke test (B-03 / AC-23,
+#     D-01 / AC-10), and the installer where the target has packaging (B-02 step two)
 #   dependency scan                          (B-05)
 # A red run blocks the merge once `main` has a ruleset requiring these checks
-# (docs/github-setup.md). Signing happens only in release.yml.
+# (docs/github-setup.md, tools/github/main-ruleset.json). Signing happens only in release.yml.
 name: ci
 
 on:
@@ -24,26 +26,14 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Small model used only to prove the engine starts, authenticates and answers (D-03).
-  # Its attention heads (64) must be a multiple of 32: the engine runs with a q8_0 KV cache
-  # (launcher.SIZE_FLAGS), which llama.cpp refuses for smaller heads (stories260K has 8).
-  # SmolLM2-135M-Instruct, Apache-2.0, pinned revision, ~100 MB.
-  TEST_MODEL_URL: https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/09816acd5d99df7be770d85ea30822623dab342c/SmolLM2-135M-Instruct-Q4_K_M.gguf
-  TEST_MODEL_SHA256: 2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d
-  # Whisper base q5_1 (MIT), pinned revision, 60 MB: proves whisper-server starts, authenticates
-  # and transcribes (ADR 0016). The speech sample is samples/jfk.wav from the pinned source.
-  WHISPER_TEST_MODEL_URL: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin
-  WHISPER_TEST_MODEL_SHA256: 422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898
-
 jobs:
   py-lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: ./.github/actions/setup
+        with: { node: "false" }
       - run: uv lock --check                       # pyproject changed without relocking -> fail
-      - run: uv sync --frozen --all-packages --all-extras
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy packages/py/aios-common/src services/backend/aios_backend services/backend/db services/evidence-writer/aios_evidence_writer
@@ -65,18 +55,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: uv sync --frozen --all-packages --all-extras
+      - uses: ./.github/actions/setup
+        with: { node: "false" }
       - run: uv run python tools/run_tests.py
 
   ts-lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4                 # version from package.json "packageManager"
-      - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: pnpm }
-      - run: pnpm install --frozen-lockfile        # unlocked dependency -> fail
+      - uses: ./.github/actions/setup              # unlocked dependency -> fail
+        with: { python: "false" }
       - run: pnpm typecheck
       - run: pnpm lint
 
@@ -88,158 +76,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
+        with: { python: "false" }
       - run: pnpm test
       - run: pnpm --filter @aios/desktop test:security
-
-  llama-linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build
-      - run: uv sync --frozen --all-packages --all-extras
-      - run: uv run python build/engines/build.py llama cpu
-      - name: Fetch test model
-        run: |
-          curl -sfL -o "$RUNNER_TEMP/test.gguf" "$TEST_MODEL_URL"
-          echo "$TEST_MODEL_SHA256  $RUNNER_TEMP/test.gguf" | sha256sum -c -
-      - name: Engine tests (D-03)
-        env:
-          AIOS_LLAMA_SERVER: ${{ github.workspace }}/build/out/llama/cpu/llama-server
-          AIOS_TEST_MODEL: ${{ runner.temp }}/test.gguf
-        run: uv run pytest -v tests/engine
-      - name: Backend -> engine end to end (local answers, D-05 process manager)
-        env:
-          AIOS_LLAMA_SERVER: ${{ github.workspace }}/build/out/llama/cpu/llama-server
-          AIOS_TEST_MODEL: ${{ runner.temp }}/test.gguf
-        working-directory: services/backend
-        run: uv run pytest -v tests/test_engine_answers.py tests/test_engine_launcher.py tests/test_engine_lifetime.py tests/test_real_model_chat.py
-
-  llama-windows:
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [cpu, vulkan]
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: ilammy/msvc-dev-cmd@v1
-        with: { arch: x64 }
-      - run: choco install ninja --no-progress
-      - name: Vulkan SDK (version pinned in build/engines/llama/manifest.json)
-        if: matrix.variant == 'vulkan'
-        run: |
-          $v = (Get-Content build/engines/llama/manifest.json | ConvertFrom-Json).vulkan_sdk
-          curl.exe -sfL -o "$env:RUNNER_TEMP\vulkan.exe" "https://sdk.lunarg.com/sdk/download/$v/windows/vulkansdk-windows-X64-$v.exe"
-          & "$env:RUNNER_TEMP\vulkan.exe" --accept-licenses --default-answer --confirm-command install | Out-Null
-          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\$v"
-          Add-Content $env:GITHUB_PATH "C:\VulkanSDK\$v\bin"
-      - run: uv sync --frozen --all-packages --all-extras
-      - run: uv run python build/engines/build.py llama ${{ matrix.variant }}
-      - name: Fetch test model
-        run: |
-          curl.exe -sfL -o "$env:RUNNER_TEMP\test.gguf" $env:TEST_MODEL_URL
-          $hash = (Get-FileHash "$env:RUNNER_TEMP\test.gguf" -Algorithm SHA256).Hash.ToLower()
-          if ($hash -ne $env:TEST_MODEL_SHA256) { throw "test model digest mismatch: $hash" }
-      # The runner has no GPU: the vulkan variant falls back to its CPU backend here.
-      - name: Engine tests (D-03)
-        env:
-          AIOS_LLAMA_SERVER: ${{ github.workspace }}\build\out\llama\${{ matrix.variant }}\llama-server.exe
-          AIOS_TEST_MODEL: ${{ runner.temp }}\test.gguf
-        run: uv run pytest -v tests/engine
-      - name: Backend -> engine end to end (local answers, D-05 process manager), incl. Job Object and AC-09
-        if: matrix.variant == 'cpu'
-        env:
-          AIOS_LLAMA_SERVER: ${{ github.workspace }}\build\out\llama\cpu\llama-server.exe
-          AIOS_TEST_MODEL: ${{ runner.temp }}\test.gguf
-        working-directory: services/backend
-        run: uv run pytest -v tests/test_engine_answers.py tests/test_engine_launcher.py tests/test_engine_lifetime.py tests/test_real_model_chat.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: llama-${{ matrix.variant }}
-          path: |
-            build/out/llama/${{ matrix.variant }}/
-            build/out/llama/manifest-${{ matrix.variant }}.json
-          retention-days: 14
-
-  whisper-linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build
-      - run: uv sync --frozen --all-packages --all-extras
-      - run: uv run python build/engines/build.py whisper cpu
-      - name: Fetch test model
-        run: |
-          curl -sfL -o "$RUNNER_TEMP/whisper.bin" "$WHISPER_TEST_MODEL_URL"
-          echo "$WHISPER_TEST_MODEL_SHA256  $RUNNER_TEMP/whisper.bin" | sha256sum -c -
-      - name: Voice engine tests (ADR 0016)
-        env:
-          AIOS_WHISPER_SERVER: ${{ github.workspace }}/build/out/whisper/cpu/whisper-server
-          AIOS_WHISPER_MODEL: ${{ runner.temp }}/whisper.bin
-          AIOS_WHISPER_SAMPLE: ${{ github.workspace }}/build/out/whisper-work/src/samples/jfk.wav
-        run: uv run pytest -v tests/voice
-      - name: Backend -> whisper-server end to end (dictation of the sample)
-        env:
-          AIOS_WHISPER_SERVER: ${{ github.workspace }}/build/out/whisper/cpu/whisper-server
-          AIOS_WHISPER_MODEL: ${{ runner.temp }}/whisper.bin
-          AIOS_WHISPER_SAMPLE: ${{ github.workspace }}/build/out/whisper-work/src/samples/jfk.wav
-        working-directory: services/backend
-        run: uv run pytest -v tests/test_voice.py
-
-  whisper-windows:
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [cpu, vulkan]
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: ilammy/msvc-dev-cmd@v1
-        with: { arch: x64 }
-      - run: choco install ninja --no-progress
-      - name: Vulkan SDK (version pinned in build/engines/whisper/manifest.json)
-        if: matrix.variant == 'vulkan'
-        run: |
-          $v = (Get-Content build/engines/whisper/manifest.json | ConvertFrom-Json).vulkan_sdk
-          curl.exe -sfL -o "$env:RUNNER_TEMP\vulkan.exe" "https://sdk.lunarg.com/sdk/download/$v/windows/vulkansdk-windows-X64-$v.exe"
-          & "$env:RUNNER_TEMP\vulkan.exe" --accept-licenses --default-answer --confirm-command install | Out-Null
-          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\$v"
-          Add-Content $env:GITHUB_PATH "C:\VulkanSDK\$v\bin"
-      - run: uv sync --frozen --all-packages --all-extras
-      - run: uv run python build/engines/build.py whisper ${{ matrix.variant }}
-      - name: Fetch test model
-        run: |
-          curl.exe -sfL -o "$env:RUNNER_TEMP\whisper.bin" $env:WHISPER_TEST_MODEL_URL
-          $hash = (Get-FileHash "$env:RUNNER_TEMP\whisper.bin" -Algorithm SHA256).Hash.ToLower()
-          if ($hash -ne $env:WHISPER_TEST_MODEL_SHA256) { throw "test model digest mismatch: $hash" }
-      # The runner has no GPU: the vulkan variant falls back to its CPU backend here.
-      - name: Voice engine tests (ADR 0016)
-        env:
-          AIOS_WHISPER_SERVER: ${{ github.workspace }}\build\out\whisper\${{ matrix.variant }}\whisper-server.exe
-          AIOS_WHISPER_MODEL: ${{ runner.temp }}\whisper.bin
-          AIOS_WHISPER_SAMPLE: ${{ github.workspace }}\build\out\whisper-work\src\samples\jfk.wav
-        run: uv run pytest -v tests/voice
-      - uses: actions/upload-artifact@v4
-        with:
-          name: whisper-${{ matrix.variant }}
-          path: |
-            build/out/whisper/${{ matrix.variant }}/
-            build/out/whisper/manifest-${{ matrix.variant }}.json
-          retention-days: 14
 
   e2e:                                           # UI -> preload -> main handlers -> real backend
     strategy:
@@ -249,72 +89,44 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: pnpm }
-      - run: uv sync --frozen --all-packages --all-extras
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm test:e2e
       - if: runner.os == 'Windows'                # M-03: the real app in a real window (needs a display)
         run: pnpm --filter @aios/desktop test:window
 
-  backend-linux-build:                           # B-03 / AC-23: backend + writer build on Ubuntu (not shipped)
-    needs: [py-unit]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: uv sync --frozen --all-packages --all-extras
-      - run: uv run pyinstaller build/backend/backend.spec --distpath build/out --workpath build/out/work --noconfirm
-      - run: uv run pyinstaller build/backend/evidence-writer.spec --distpath build/out --workpath build/out/work-writer --noconfirm
-      - run: uv run python tools/smoke_linux_build.py
+  # One pair of jobs per build target. Check names: "<target> engines / <engine> <variant>" and
+  # "<target> package / build".
+  engines-win-x64:
+    name: win-x64 engines
+    uses: ./.github/workflows/engines.yml
+    with: { target: win-x64 }
 
-  package-windows:
-    needs: [py-lint, py-unit, ts-lint, ts-unit, e2e, llama-windows, whisper-windows]
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: pnpm }
-      - run: uv sync --frozen --all-packages --all-extras
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4         # patched llama-server builds from llama-windows
-        with:
-          pattern: llama-*
-          path: build/out/llama
-          merge-multiple: true
-      - uses: actions/download-artifact@v4         # patched whisper-server builds from whisper-windows
-        with:
-          pattern: whisper-*
-          path: build/out/whisper
-          merge-multiple: true
-      - run: pnpm build:backend                    # backend.exe (PyInstaller)
-      - run: uv run python tools/smoke_backend_exe.py   # D-01 / AC-10 against the built exe
-      - run: pnpm build
-      - run: pnpm --filter @aios/desktop package   # unsigned: AIOS_SIGN is set only in release.yml
-      - uses: actions/upload-artifact@v4
-        with:
-          name: aios-windows-unsigned
-          path: |
-            apps/desktop/release/*.exe
-            build/out/backend/
-            build/out/llama/manifest-*.json
-            build/out/whisper/manifest-*.json
-          retention-days: 14                       # artefact retention (B-02)
+  engines-linux-x64:
+    name: linux-x64 engines
+    uses: ./.github/workflows/engines.yml
+    with:
+      target: linux-x64
+      variants: '["cpu"]'                        # CI engine tests only; the Vulkan build comes with the Linux port
+
+  package-win-x64:
+    name: win-x64 package
+    needs: [py-lint, py-unit, ts-lint, ts-unit, e2e, engines-win-x64]
+    uses: ./.github/workflows/package.yml
+    with: { target: win-x64 }
+
+  package-linux-x64:
+    name: linux-x64 package
+    needs: [py-unit]
+    uses: ./.github/workflows/package.yml
+    with:
+      target: linux-x64
+      package: false                             # backend build and smoke test only, until Linux has packaging
 
   audit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: pnpm }
-      - run: uv sync --frozen --all-packages --all-extras
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - name: Python dependency scan (exceptions record applies)
         run: uv run python tools/release/dependency_scan.py
       - name: Node dependency scan (exceptions record applies)

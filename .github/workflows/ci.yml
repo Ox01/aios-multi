@@ -104,9 +104,7 @@ jobs:
   engines-linux-x64:
     name: linux-x64 engines
     uses: ./.github/workflows/engines.yml
-    with:
-      target: linux-x64
-      variants: '["cpu"]'                        # CI engine tests only; the Vulkan build comes with the Linux port
+    with: { target: linux-x64 }                  # cpu and vulkan (the runner has no GPU: CPU backend)
 
   engines-macos-arm64:                           # not a required check until macOS ships
     name: macos-arm64 engines

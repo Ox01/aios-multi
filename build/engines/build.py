@@ -194,6 +194,10 @@ def cmake_flags(engine: Engine, target: targets.Target, src: Path, variant: str)
             "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
             f"-DCMAKE_INSTALL_RPATH={POSIX_RPATH[target.platform]}",
         ]
+    if target.platform == "linux" and target.arch == "x64":
+        # As on Windows: backend libraries plus every x64 CPU variant, picked at runtime, so one
+        # build runs fast on any processor; a GPU backend whose driver is missing is skipped.
+        flags += ["-DGGML_BACKEND_DL=ON", "-DGGML_CPU_ALL_VARIANTS=ON"]
     if target.platform == "macos":
         flags += [f"-DCMAKE_OSX_DEPLOYMENT_TARGET={MACOS_DEPLOYMENT_TARGET}"]
         if variant == "cpu":

@@ -37,7 +37,12 @@ WINDOWS_TAIL = [
     "-DCMAKE_CXX_FLAGS=-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
 ]
 # Linux and macOS: libraries are found next to the program (rpath), not in the build folder.
-LINUX_RPATH = ["-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON", "-DCMAKE_INSTALL_RPATH=$ORIGIN"]
+LINUX_RPATH = [
+    "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
+    "-DCMAKE_INSTALL_RPATH=$ORIGIN",
+    "-DGGML_BACKEND_DL=ON",
+    "-DGGML_CPU_ALL_VARIANTS=ON",
+]
 MACOS_TAIL = [
     "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
     "-DCMAKE_INSTALL_RPATH=@loader_path",
@@ -75,6 +80,7 @@ WHISPER = [
         ("whisper", "win-x64", "vulkan", [*WHISPER, *WINDOWS_TAIL, "-DGGML_VULKAN=ON"]),
         ("llama", "linux-x64", "cpu", LLAMA + LINUX_RPATH),
         ("whisper", "linux-x64", "cpu", WHISPER + LINUX_RPATH),
+        ("llama", "linux-x64", "vulkan", [*LLAMA, *LINUX_RPATH, "-DGGML_VULKAN=ON"]),
         ("llama", "macos-arm64", "cpu", [*LLAMA, *MACOS_TAIL, "-DGGML_METAL=OFF"]),
         (
             "llama",

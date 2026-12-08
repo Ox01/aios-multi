@@ -23,7 +23,7 @@ patch, in the same two variants as the chat engine (`build/engines/llama/`):
   Vulkan variant needs the Vulkan SDK. The Visual C++ runtime is copied next to the binary: the
   spike showed the ready-made upstream build fails on a clean Windows 11 without it
   (0xC0000135). CI builds and tests every variant (`whisper-linux`, `whisper-windows`).
-- **Installer:** `resources/whisper/{cpu,vulkan}/` (`electron-builder.yml`), next to
+- **Installer:** `resources/whisper/{cpu,vulkan}/` (`electron-builder.config.mjs`), next to
   `resources/llama/`. The model (`ggml-small-q5_1.bin`, 190 MB) goes in the models folder; the
   backend loads only the file with the SHA-256 pinned in `aios_backend/voice/manager.py`.
 

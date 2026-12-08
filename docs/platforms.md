@@ -71,7 +71,7 @@ File paths are built with `pathlib` and `node:path`, never with hard-coded separ
      its `cipher_version` before the target ships.
    - `tools/release/sbom.py --target <id>`: needs nothing new once the two files above have the target.
    - `build/backend/backend.spec`: the binary name.
-   - `apps/desktop/electron-builder.yml`: a `mac:` or `linux:` section.
+   - `build/platforms/<os>/electron-builder.mjs`: the OS's packaging (installer, icons, signing), merged by `apps/desktop/electron-builder.config.mjs`.
    - Root `package.json`: a `package:<os>` script.
    - Signing and notarisation for that OS.
 5. **CI:** run the `py-unit`, `ts-unit` and `e2e` jobs on that OS's runner; they already run on Ubuntu with the `generic` fallback. Add a packaging job.

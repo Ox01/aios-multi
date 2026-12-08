@@ -19,6 +19,7 @@ jobs:
   release-windows:
     runs-on: windows-latest
     env:
+      AIOS_TARGET: win-x64     # build/targets.json: read by the packaging config and the update feed
       AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}

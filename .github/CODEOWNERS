@@ -44,7 +44,7 @@
 /contracts/                                                  @tryaios-dev/security-reviewers
 
 # installer, signing, update feed, pinned binaries
-/apps/desktop/electron-builder.yml                           @tryaios-dev/security-reviewers
+/apps/desktop/electron-builder.config.mjs                           @tryaios-dev/security-reviewers
 /build/                                                      @tryaios-dev/security-reviewers
 /tools/release/                                              @tryaios-dev/security-reviewers
 

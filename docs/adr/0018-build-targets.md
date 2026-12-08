@@ -1,0 +1,90 @@
+# ADR 0018 — Build targets: one repository for every operating system
+
+**Status:** proposed · **Date:** 2026-12-07 · **Amends:** [ADR 0013](0013-platform-layer.md)
+
+**Context.** AIOS ships for Windows, and each other OS was expected to live in its own
+repository. ADR 0013 already moved all OS-specific runtime code behind three platform layers
+(Python, Electron main, UI wording) with guard tests, so the feature code, the contracts, the
+database and its migrations are the same on every OS. A repository per OS would copy all of it:
+
+- every security fix (keystore, handshake, gateway, evidence writer) would land and be reviewed
+  once per repository;
+- the frozen contracts (Evidence Wire Format, Project and Recovery Packages, Process and IPC)
+  would drift, so an export made on one OS could stop opening on another;
+- each repository would need the same Alembic history for `chats.db`.
+
+What stays Windows-only today is the build: `sys.platform` checks in the engine build scripts,
+`TARGET = "win32"` in the SBOM tool, `electron-builder --win`, Windows-only signing and a CI
+pipeline with one packaging job. The engine accelerator is also fixed to `cpu | vulkan` in the
+local API, and the fit rule assumes a graphics card with its own memory.
+
+The next platform is macOS on Apple Silicon, then Linux.
+
+**Decision.**
+- **One repository builds every OS.** Platform-specific code lives only in the platform layers
+  (ADR 0013) and in `build/platforms/<os>/`. Nothing else names an OS.
+- **A build target is an OS plus an architecture.** `build/targets.json` lists them and is the
+  single source of truth for build scripts, the SBOM, packaging, update feeds and the CI matrix.
+  Every build tool takes `--target <id>` and defaults to the host. The first targets are:
+
+  | Target | Platform id | Engine variants | Status |
+  | --- | --- | --- | --- |
+  | `win-x64` | `windows` | `cpu`, `vulkan` | shipped |
+  | `macos-arm64` | `macos` | `cpu`, `metal` | not shipped |
+  | `linux-x64` | `linux` | `cpu`, `vulkan` | not shipped |
+
+  A test checks that `shipped` in `targets.json`, in the Python `Platform` and in the Electron
+  `DesktopPlatform` agree.
+- **Build inputs are keyed by target, not by `sys.platform`:** the SQLCipher pin, the engine
+  variants, the electron-builder configuration and the update feed name.
+- **Build tree layout:**
+
+  ```text
+  build/
+    targets.json, targets.schema.json, targets.py   target registry and loader
+    package.py                                      one packaging entrypoint per target
+    engines/build.py                                llama-server and whisper-server, one script
+    engines/{llama,whisper}/                        manifest.json, patches/, README.md
+    backend/                                        PyInstaller specs
+    sqlcipher/pin.json                              keyed by target
+    icons/
+    platforms/{windows,macos,linux}/                electron-builder part, installer, signing
+  ```
+
+- **Engine accelerator.** `metal` is added next to `cpu` and `vulkan` wherever the engine build is
+  named: the API schemas, `openapi.json`, fit calibration, voice and the UI. This is an additive
+  change and is made before `contracts/local-api` is frozen. Each platform names its GPU build
+  (`Platform.gpu_build`); the engine manager stops assuming `vulkan`.
+- **Unified memory.** `Hardware` gains `unified_memory`. When it is true, the fit rule treats card
+  and system memory as one budget.
+- **CI** runs one reusable workflow per target (engines, engine tests, backend build and smoke
+  test, packaging). Lint, unit and end-to-end jobs run on every target's OS. A target joins the
+  required checks when it ships.
+- **Delivery.** The work lands as small pull requests. Until the build restructure is finished, the Windows
+  build stays byte-for-byte the same: the same files in `win-unpacked/resources`, the same engine
+  manifests and the same SBOM components. The only planned exception is the new `metal` value.
+
+**Postponed decisions.** Each one has a gate it must be settled before.
+
+| # | Decision | Until then | Gate |
+| --- | --- | --- | --- |
+| D1 | IPC-50 on macOS and Linux: children die with a hard-killed backend (Windows uses a Job Object) | Graceful stop works; orphans are ended at the next start (IPC-52); the spec marks it pending | `shipped` on macOS or Linux |
+| D2 | Apple Developer ID signing and notarisation | Unsigned internal builds; no auto-update on macOS | Any macOS build outside the team |
+| D3 | Linux package formats (AppImage, deb, rpm) | CI publishes an unpacked folder and a `tar.gz` | Linux packaging |
+| D4 | AC-22 (remove data on uninstall) and the offline model package next to the installer, on DMG and Linux | Not offered there; documented gap | `shipped` on macOS or Linux; spec owner |
+| D5 | Linux without a Secret Service | Refuse to start, with a clear screen (FR-30) | Linux security review |
+| D6 | SQLCipher on macOS: wheel or built from source | Settled by a spike; aim for the same SQLCipher version on every target | macOS development set-up |
+| D7 | Minimum macOS version | electron-builder default | macOS packaging |
+
+**Consequences.**
+- Adding an OS means one file per platform layer, one entry in `targets.json` and one folder in
+  `build/platforms/`. `docs/platforms.md` is rewritten as that checklist.
+- File moves under `build/` change paths in CI, `package.json`, CODEOWNERS and the docs. Each
+  move lands in one pull request together with every reference to it.
+- CI check names change, so `tools/github/main-ruleset.json` is updated in the same pull request.
+- macOS runners cost more CI minutes. Full macOS jobs run on `main`, nightly and on release; pull
+  requests run a reduced set until macOS ships.
+- The "This version of AIOS runs on Windows only" message lists the shipped OSes from the platform
+  layer instead of naming Windows.
+- ADR 0013 still holds for the runtime. Its build bullet ("build inputs are keyed by platform") is
+  replaced by this ADR.

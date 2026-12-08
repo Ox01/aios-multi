@@ -1,7 +1,7 @@
-"""Windows 10 and 11: the platform AIOS ships for.
+"""Windows hardware: the registry, the Win32 API, the firmware's SMBIOS table and NVML.
 
-Data in %LOCALAPPDATA%\\AIOS, keys in Windows Credential Manager, hardware from the registry and
-the Win32 API. Nothing here leaves the machine.
+Nothing here leaves the machine. Imports on other OSes (for type checks); the readers return
+nothing there.
 """
 
 import ctypes
@@ -12,7 +12,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from aios_common.platforms.base import ChildJob, Hardware, Platform, physical_cores
+from aios_common.platforms import nvml
+from aios_common.platforms.base import Hardware, physical_cores
 from aios_common.platforms.smbios import Memory, parse_memory
 
 GIB = 1024**3
@@ -21,7 +22,6 @@ CPU_KEY = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
 GPU_CLASS = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
 SKIP_ADAPTERS = ("Basic Display", "Remote")
 RSMB = 0x52534D42  # 'RSMB': the raw SMBIOS table
-NVML_CLOCK_MEM = 2
 
 
 class _MemoryStatus(ctypes.Structure):
@@ -38,60 +38,27 @@ class _MemoryStatus(ctypes.Structure):
     )
 
 
-class WindowsPlatform(Platform):
-    id = "windows"
-    shipped = True
-    keyring_backend = "keyring.backends.Windows.WinVaultKeyring"
-    exe_suffix = ".exe"
-    orphan_parent_pid = None  # Windows does not re-parent: an orphan's parent is gone
-    gpu_build = "vulkan"
-
-    def data_dir(self) -> Path:
-        base = os.environ.get("LOCALAPPDATA")
-        if not base:
-            base = str(Path.home() / "AppData" / "Local")
-        return Path(base) / "AIOS"
-
-    def operator_dir(self) -> Path:
-        base = os.environ.get("ProgramData")
-        if not base:
-            base = str(Path(os.environ.get("SystemDrive", "C:") + "\\") / "ProgramData")
-        return Path(base) / "AIOS"
-
-    def child_env(self, bin_dir: Path, temp_dir: Path) -> dict[str, str]:
-        root = os.environ["SystemRoot"]
-        return {
-            "SystemRoot": root,
-            "PATH": f"{bin_dir};{root}\\System32",
-            "TEMP": str(temp_dir),
-            "TMP": str(temp_dir),
-        }
-
-    def kill_on_close_job(self) -> ChildJob:
-        from aios_common.platforms.windows_job import KillOnCloseJob
-
-        return KillOnCloseJob()
-
-    def hardware(self, disk: Path) -> Hardware:
-        disk.mkdir(parents=True, exist_ok=True)
-        gpu_name, vram_gb, driver_ok = _gpu()
-        usable = _usable_bytes()
-        memory = _memory()
-        return Hardware(
-            cpu=_cpu_name(),
-            cores=os.cpu_count() or 1,
-            physical_cores=physical_cores(),
-            ram_gb=ram_gb(_installed_kib(), usable),
-            gpu_name=gpu_name,
-            vram_gb=vram_gb,
-            gpu_driver_ok=driver_ok,
-            free_disk_gb=shutil.disk_usage(disk).free // GIB,
-            os=_os_name(),
-            usable_ram_bytes=usable,
-            memory_label=memory.label if memory else None,
-            memory_bandwidth_gbs=memory.bandwidth_gbs if memory else None,
-            gpu_bandwidth_gbs=_nvidia_bandwidth_gbs(),
-        )
+def hardware(disk: Path) -> Hardware:
+    """This Windows machine's hardware. ``disk``: a folder on the drive models are stored on."""
+    disk.mkdir(parents=True, exist_ok=True)
+    gpu_name, vram_gb, driver_ok = _gpu()
+    usable = _usable_bytes()
+    memory = _memory()
+    return Hardware(
+        cpu=_cpu_name(),
+        cores=os.cpu_count() or 1,
+        physical_cores=physical_cores(),
+        ram_gb=ram_gb(_installed_kib(), usable),
+        gpu_name=gpu_name,
+        vram_gb=vram_gb,
+        gpu_driver_ok=driver_ok,
+        free_disk_gb=shutil.disk_usage(disk).free // GIB,
+        os=_os_name(),
+        usable_ram_bytes=usable,
+        memory_label=memory.label if memory else None,
+        memory_bandwidth_gbs=memory.bandwidth_gbs if memory else None,
+        gpu_bandwidth_gbs=_nvidia_bandwidth_gbs(),
+    )
 
 
 # The helpers below run on Windows only; `sys.platform` checks keep mypy and other OSes happy.
@@ -151,9 +118,8 @@ def _memory() -> Memory | None:
 
 
 def _nvidia_bandwidth_gbs() -> float | None:
-    """The fastest NVIDIA card's memory bandwidth from the driver's NVML, None without one.
+    """The fastest NVIDIA card's memory bandwidth (platforms.nvml), None without one.
 
-    Bus width (bits) / 8 x memory clock (MHz) x 2: GDDR moves data twice per reported clock.
     NVML ships with the NVIDIA driver in System32; it is loaded by full path, never searched.
     """
     if sys.platform != "win32":
@@ -162,29 +128,10 @@ def _nvidia_bandwidth_gbs() -> float | None:
     if not path.is_file():
         return None
     try:
-        nvml = ctypes.WinDLL(str(path))
+        library = ctypes.WinDLL(str(path))
     except OSError:
         return None
-    if nvml.nvmlInit_v2() != 0:
-        return None
-    best = None
-    try:
-        count = ctypes.c_uint(0)
-        if nvml.nvmlDeviceGetCount_v2(ctypes.byref(count)) != 0:
-            return None
-        for i in range(count.value):
-            handle = ctypes.c_void_p()
-            width, clock = ctypes.c_uint(0), ctypes.c_uint(0)
-            if (
-                nvml.nvmlDeviceGetHandleByIndex_v2(i, ctypes.byref(handle)) == 0
-                and nvml.nvmlDeviceGetMemoryBusWidth(handle, ctypes.byref(width)) == 0
-                and nvml.nvmlDeviceGetMaxClockInfo(handle, NVML_CLOCK_MEM, ctypes.byref(clock)) == 0
-            ):
-                gbs = width.value / 8 * clock.value * 2 / 1000
-                best = max(best or 0.0, gbs) or None
-    finally:
-        nvml.nvmlShutdown()
-    return best
+    return nvml.max_memory_bandwidth_gbs(library)
 
 
 def _cpu_name() -> str:

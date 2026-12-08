@@ -36,6 +36,13 @@ WINDOWS_TAIL = [
     "-DCMAKE_C_FLAGS=-Wno-error=incompatible-pointer-types",
     "-DCMAKE_CXX_FLAGS=-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
 ]
+# Linux and macOS: libraries are found next to the program (rpath), not in the build folder.
+LINUX_RPATH = ["-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON", "-DCMAKE_INSTALL_RPATH=$ORIGIN"]
+MACOS_TAIL = [
+    "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
+    "-DCMAKE_INSTALL_RPATH=@loader_path",
+    "-DCMAKE_OSX_DEPLOYMENT_TARGET=13.3",
+]
 LLAMA = [
     "-DCMAKE_BUILD_TYPE=Release",
     "-DGGML_NATIVE=OFF",
@@ -66,8 +73,21 @@ WHISPER = [
         ("llama", "win-x64", "vulkan", [*LLAMA, *WINDOWS_TAIL, "-DGGML_VULKAN=ON"]),
         ("whisper", "win-x64", "cpu", WHISPER + WINDOWS_TAIL),
         ("whisper", "win-x64", "vulkan", [*WHISPER, *WINDOWS_TAIL, "-DGGML_VULKAN=ON"]),
-        ("llama", "linux-x64", "cpu", LLAMA),
-        ("whisper", "linux-x64", "cpu", WHISPER),
+        ("llama", "linux-x64", "cpu", LLAMA + LINUX_RPATH),
+        ("whisper", "linux-x64", "cpu", WHISPER + LINUX_RPATH),
+        ("llama", "macos-arm64", "cpu", [*LLAMA, *MACOS_TAIL, "-DGGML_METAL=OFF"]),
+        (
+            "llama",
+            "macos-arm64",
+            "metal",
+            [*LLAMA, *MACOS_TAIL, "-DGGML_METAL=ON", "-DGGML_METAL_EMBED_LIBRARY=ON"],
+        ),
+        (
+            "whisper",
+            "macos-arm64",
+            "metal",
+            [*WHISPER, *MACOS_TAIL, "-DGGML_METAL=ON", "-DGGML_METAL_EMBED_LIBRARY=ON"],
+        ),
     ],
 )
 def test_cmake_flags_are_unchanged(
@@ -80,10 +100,19 @@ def test_cmake_flags_are_unchanged(
 
 
 def test_a_variant_without_build_support_is_refused(engines: ModuleType) -> None:
-    with pytest.raises(SystemExit, match="metal"):
+    with pytest.raises(SystemExit, match="cuda"):
         engines.cmake_flags(
-            engines.ENGINES["llama"], engines.targets.by_id("macos-arm64"), SRC, "metal"
+            engines.ENGINES["llama"], engines.targets.by_id("linux-x64"), SRC, "cuda"
         )
+
+
+def test_macos_ships_its_dylibs(engines: ModuleType, tmp_path: Path) -> None:
+    for name in ("llama-server", "libllama.dylib", "libggml.0.dylib", "llama.h"):
+        (tmp_path / name).write_bytes(b"")
+    files = engines.shipped_files(
+        engines.ENGINES["llama"], engines.targets.by_id("macos-arm64"), tmp_path
+    )
+    assert sorted(f.name for f in files) == ["libggml.0.dylib", "libllama.dylib", "llama-server"]
 
 
 @pytest.mark.parametrize("name", ["llama", "whisper"])

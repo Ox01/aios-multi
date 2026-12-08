@@ -27,6 +27,14 @@ patch, in the same two variants as the chat engine (`build/engines/llama/`):
   `resources/llama/`. The model (`ggml-small-q5_1.bin`, 190 MB) goes in the models folder; the
   backend loads only the file with the SHA-256 pinned in `aios_backend/voice/manager.py`.
 
+## Other build targets (ADR 0018)
+
+The variants each target builds are in `build/targets.json`: `cpu` and `metal` on `macos-arm64`
+(Metal shaders compiled into the library, Metal off in the `cpu` build), `cpu` and `vulkan` on
+Linux. On macOS and Linux the program finds its libraries next to itself (rpath `@loader_path` /
+`$ORIGIN`), so `build/out/whisper/<variant>/` works wherever it is copied. macOS builds target
+macOS 13.3 or later until the minimum version is decided (ADR 0018, D7). Neither OS ships yet.
+
 ## The patch
 
 Upstream `whisper-server` has no API key at all, loads any model file a request names

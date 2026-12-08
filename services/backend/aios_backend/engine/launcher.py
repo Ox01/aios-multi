@@ -65,7 +65,8 @@ class Device:
     name: str  # e.g. "Vulkan0"
     total_mib: int
     free_mib: int
-    # Built-in graphics that share system memory (Vulkan "uma: 1"); None if not reported.
+    # Built-in graphics that share system memory (Vulkan "uma: 1", every Metal device);
+    # None if not reported.
     integrated: bool | None = None
 
 
@@ -110,7 +111,9 @@ _VULKAN_INFO = re.compile(r"ggml_vulkan: (\d+) = .*\|\s*uma: ([01])\b")
 
 def parse_devices(listing: str, log_text: str = "") -> list[Device]:
     """``  Vulkan0: NVIDIA GeForce ... (8192 MiB, 7000 MiB free)`` lines, plus whether each is
-    built-in graphics from the Vulkan start-up lines (``ggml_vulkan: 0 = ... | uma: 1 | ...``)."""
+    built-in graphics from the Vulkan start-up lines (``ggml_vulkan: 0 = ... | uma: 1 | ...``).
+    A Metal device (``MTL0``, macOS) is the chip's own graphics, which always shares the system
+    memory: its free memory is not on top of the computer's."""
     uma = {
         f"Vulkan{m.group(1)}": m.group(2) == "1"
         for m in map(_VULKAN_INFO.search, (listing + "\n" + log_text).splitlines())
@@ -121,7 +124,8 @@ def parse_devices(listing: str, log_text: str = "") -> list[Device]:
         m = _DEVICE.match(line)
         if m:
             name = m.group(1)
-            devices.append(Device(name, int(m.group(2)), int(m.group(3)), uma.get(name)))
+            integrated = True if name.startswith("MTL") else uma.get(name)
+            devices.append(Device(name, int(m.group(2)), int(m.group(3)), integrated))
     return devices
 
 

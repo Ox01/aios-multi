@@ -71,7 +71,8 @@ jobs:
       - name: Fetch test model
         if: matrix.engine == 'llama'
         run: uv run python tools/fetch_test_model.py "${{ env.TEST_MODEL_URL }}" "${{ env.TEST_MODEL_SHA256 }}" "${{ runner.temp }}/test.gguf"
-      # The runners have no GPU: a GPU variant falls back to its CPU backend here.
+      # The runners have no usable GPU (a macOS runner may list a Metal device): a GPU variant
+      # falls back to its CPU backend where there is none.
       - name: Engine tests (D-03)
         if: matrix.engine == 'llama'
         env:

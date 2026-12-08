@@ -11,7 +11,9 @@ target can be built (no cross-builds).
 
 Windows (shipped): run from a Visual Studio x64 developer shell (CI: ilammy/msvc-dev-cmd) with
 clang, ninja and git on PATH; the vulkan variant also needs the Vulkan SDK (VULKAN_SDK set).
-Linux: CI engine tests only, nothing is shipped.
+macOS: the Xcode command line tools, cmake, ninja and git; the metal variant needs nothing more.
+Linux: a C/C++ compiler, cmake, ninja and git. On both, the program finds its libraries next to
+itself (rpath), so the folder can be moved.
 
 Fails if the tag does not point at the pinned commit or a patch differs from its pinned
 SHA-256. The manifest it writes lists the digest of every shipped file.
@@ -50,7 +52,19 @@ WINDOWS_FLAGS = (
     "-DCMAKE_CXX_FLAGS=-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
 )
 
-GPU_FLAGS = {"vulkan": ("-DGGML_VULKAN=ON",)}
+GPU_FLAGS = {
+    "vulkan": ("-DGGML_VULKAN=ON",),
+    # The Metal shaders are compiled into the library, so no .metal file has to ship next to it.
+    "metal": ("-DGGML_METAL=ON", "-DGGML_METAL_EMBED_LIBRARY=ON"),
+}
+
+# macOS and Linux: the program finds its libraries next to itself, wherever it is installed
+# (CMake's default build rpath is the absolute build folder, which does not exist after install).
+POSIX_RPATH = {"macos": "@loader_path", "linux": "$ORIGIN"}
+
+# Oldest macOS the engines run on. Interim value until the minimum macOS version is decided
+# (ADR 0018, D7); without it the engines would require the build machine's macOS.
+MACOS_DEPLOYMENT_TARGET = "13.3"
 
 
 @dataclass(frozen=True)
@@ -175,6 +189,15 @@ def cmake_flags(engine: Engine, target: targets.Target, src: Path, variant: str)
     if target.platform == "windows":
         flags += [f"-DCMAKE_TOOLCHAIN_FILE={src / 'cmake' / 'x64-windows-llvm.cmake'}"]
         flags += WINDOWS_FLAGS
+    if target.platform in POSIX_RPATH:
+        flags += [
+            "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
+            f"-DCMAKE_INSTALL_RPATH={POSIX_RPATH[target.platform]}",
+        ]
+    if target.platform == "macos":
+        flags += [f"-DCMAKE_OSX_DEPLOYMENT_TARGET={MACOS_DEPLOYMENT_TARGET}"]
+        if variant == "cpu":
+            flags.append("-DGGML_METAL=OFF")  # upstream turns Metal on by default on macOS
     if variant != "cpu":
         if variant not in GPU_FLAGS:
             raise SystemExit(f"the {variant} variant cannot be built yet")
@@ -201,7 +224,7 @@ def shipped_files(engine: Engine, target: targets.Target, bin_dir: Path) -> list
         if not crt:
             raise SystemExit("Visual C++ runtime not found: run from a VS x64 developer shell")
         return files + sorted(crt[0].glob("*.dll"))
-    return [bin_dir / engine.program, *bin_dir.glob("*.so*")]
+    return [bin_dir / engine.program, *bin_dir.glob("*.so*"), *bin_dir.glob("*.dylib")]
 
 
 def collect(

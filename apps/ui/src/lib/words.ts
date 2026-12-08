@@ -2,7 +2,7 @@
  * Plain-language helpers shared by every screen. The vocabulary is fixed in
  * docs/GLOSSARY.md; change words there first, then here.
  */
-import type { Benchmark, CatalogueEntry, Hardware, InstalledModel, ModelFit, ModelTier, Settings } from './types'
+import type { Benchmark, CatalogueEntry, EngineBuild, Hardware, InstalledModel, ModelFit, ModelTier, Settings } from './types'
 import { catalogueEntry } from '@/data/catalogue'
 import { relativeTime } from './format'
 
@@ -116,3 +116,13 @@ export const PROMISE = 'Nothing leaves this computer unless you say so.'
 
 /** Where documents go, said wherever a hint about files is useful. */
 export const FILES_HINT = 'Add documents in My secure knowledge, or paste text straight into a message.'
+
+/** True when the engine runs on the graphics card (any GPU build: Vulkan, or Metal on macOS). */
+export function onGpuBuild(build: EngineBuild | null | undefined): boolean {
+  return build != null && build !== 'cpu'
+}
+
+/** The name of a GPU build as the screens show it: "Metal" on macOS, otherwise "Vulkan". */
+export function gpuBuildName(build: EngineBuild | null | undefined): string {
+  return build === 'metal' ? 'Metal' : 'Vulkan'
+}

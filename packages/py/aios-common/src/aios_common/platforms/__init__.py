@@ -10,6 +10,7 @@ from functools import cache
 
 from aios_common.platforms.base import ChildJob, Hardware, Platform, UnsupportedPlatform
 from aios_common.platforms.generic import GenericPlatform
+from aios_common.platforms.linux import LinuxPlatform
 from aios_common.platforms.macos import MacOSPlatform
 from aios_common.platforms.posix import PosixPlatform
 from aios_common.platforms.windows import WindowsPlatform
@@ -18,6 +19,7 @@ __all__ = [
     "ChildJob",
     "GenericPlatform",
     "Hardware",
+    "LinuxPlatform",
     "MacOSPlatform",
     "Platform",
     "PosixPlatform",
@@ -28,11 +30,16 @@ __all__ = [
     "require_shipped",
 ]
 
-# sys.platform -> implementation. Add "linux" here when that port exists.
-_BY_SYS_PLATFORM: dict[str, type[Platform]] = {"win32": WindowsPlatform, "darwin": MacOSPlatform}
+# sys.platform -> implementation. Any other OS gets the development fallback.
+_BY_SYS_PLATFORM: dict[str, type[Platform]] = {
+    "win32": WindowsPlatform,
+    "darwin": MacOSPlatform,
+    "linux": LinuxPlatform,
+}
 _BY_ID: dict[str, type[Platform]] = {
     "windows": WindowsPlatform,
     "macos": MacOSPlatform,
+    "linux": LinuxPlatform,
     "generic": GenericPlatform,
 }
 

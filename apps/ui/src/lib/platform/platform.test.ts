@@ -6,8 +6,8 @@ afterEach(() => {
 });
 
 describe("platform wording", () => {
-  it("has wording for Windows and macOS; Windows until the OS is chosen", () => {
-    expect(Object.keys(PLATFORM_TEXT)).toEqual(["windows", "macos"]);
+  it("has wording for Windows, macOS and Linux; Windows until the OS is chosen", () => {
+    expect(Object.keys(PLATFORM_TEXT)).toEqual(["windows", "macos", "linux"]);
     expect(platform.id).toBe("windows");
   });
 

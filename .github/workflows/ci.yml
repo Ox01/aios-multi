@@ -1,5 +1,6 @@
 # CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0018, build/targets.json).
 #   lint + unit tests on Linux AND Windows   (B-02 step one; M-23: never Windows-only Python)
+#   the same unit and e2e suites on macOS, in one job (macos-checks)
 #   per target, engines.yml: llama-server and whisper-server from pinned source + patch, engine
 #     and voice engine tests (D-03, ADR 0016)
 #   per target, package.yml: backend + evidence writer build and smoke test (B-03 / AC-23,
@@ -51,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]   # macOS: the minimum version (ADR 0018, D7); not a required check yet
+        os: [ubuntu-latest, windows-latest]          # macOS: macos-checks below
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]   # macOS: the minimum version (ADR 0018, D7); not a required check yet
+        os: [ubuntu-latest, windows-latest]          # macOS: macos-checks below
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -85,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]   # macOS: the minimum version (ADR 0018, D7); not a required check yet
+        os: [ubuntu-latest, windows-latest]          # macOS: macos-checks below
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -93,6 +94,28 @@ jobs:
       - run: pnpm test:e2e
       - if: runner.os == 'Windows'                # M-03: the real app in a real window (needs a display)
         run: pnpm --filter @aios/desktop test:window
+
+  # The py-unit, ts-unit and e2e suites on macOS 15, the minimum (ADR 0018, D7). One job, not three
+  # matrix entries: GitHub's macOS arm64 runners are scarce, and each extra job is one more request
+  # that can wait hours and be cancelled. Every suite runs even when an earlier one fails.
+  # Not a required check until macOS ships.
+  macos-checks:
+    name: macos-arm64 checks
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Python unit tests (as py-unit)
+        run: uv run python tools/run_tests.py
+      - name: TypeScript unit tests (as ts-unit)
+        if: success() || failure()
+        run: pnpm test
+      - name: Desktop security tests (as ts-unit)
+        if: success() || failure()
+        run: pnpm --filter @aios/desktop test:security
+      - name: End to end (as e2e)
+        if: success() || failure()
+        run: pnpm test:e2e
 
   # One pair of jobs per build target. Check names: "<target> engines / <engine> <variant>" and
   # "<target> package / build".

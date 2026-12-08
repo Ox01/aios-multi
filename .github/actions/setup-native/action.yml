@@ -15,6 +15,19 @@ runs:
     - if: runner.os == 'Linux'
       shell: bash
       run: sudo apt-get update && sudo apt-get install -y ninja-build
+    - if: runner.os == 'Linux' && inputs.variant == 'vulkan'
+      name: Vulkan SDK for Linux (version pinned in the engine manifest)
+      shell: bash
+      run: |
+        # The SDK gives the pinned headers and shader compiler; the Vulkan loader library the
+        # build links against comes from Ubuntu (the SDK archive did not provide one CMake found).
+        sudo apt-get install -y libvulkan-dev
+        v=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['vulkan_sdk'])" "build/engines/${{ inputs.engine }}/manifest.json")
+        curl -sfL -o "$RUNNER_TEMP/vulkan.tar.xz" "https://sdk.lunarg.com/sdk/download/$v/linux/vulkansdk-linux-x86_64-$v.tar.xz"
+        mkdir -p "$RUNNER_TEMP/vulkan"
+        tar -xf "$RUNNER_TEMP/vulkan.tar.xz" -C "$RUNNER_TEMP/vulkan"
+        echo "VULKAN_SDK=$RUNNER_TEMP/vulkan/$v/x86_64" >> "$GITHUB_ENV"
+        echo "$RUNNER_TEMP/vulkan/$v/x86_64/bin" >> "$GITHUB_PATH"
     - if: runner.os == 'macOS'                     # cmake and the Xcode tools come with the runner
       shell: bash
       run: brew install ninja

@@ -32,7 +32,10 @@ patch, in the same two variants as the chat engine (`build/engines/llama/`):
 The variants each target builds are in `build/targets.json`: `cpu` and `metal` on `macos-arm64`
 (Metal shaders compiled into the library, Metal off in the `cpu` build), `cpu` and `vulkan` on
 Linux. On macOS and Linux the program finds its libraries next to itself (rpath `@loader_path` /
-`$ORIGIN`), so `build/out/whisper/<variant>/` works wherever it is copied. macOS builds target
+`$ORIGIN`), so `build/out/whisper/<variant>/` works wherever it is copied. On Linux, as on Windows, one
+x86-64 build carries every CPU variant and picks one at runtime (`GGML_BACKEND_DL`,
+`GGML_CPU_ALL_VARIANTS`), and a GPU backend whose driver is missing is skipped. The Linux Vulkan
+variant is built with the LunarG SDK pinned in `manifest.json`. macOS builds target
 macOS 13.3 or later until the minimum version is decided (ADR 0018, D7). Neither OS ships yet.
 
 ## The patch

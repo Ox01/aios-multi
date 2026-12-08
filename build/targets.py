@@ -114,6 +114,7 @@ def github_outputs(target: Target) -> dict[str, str]:
         "platform": target.platform,
         "runner": target.runner,
         "variants": json.dumps(list(target.engines.variants)),
+        "gpu": target.engines.gpu or "cpu",
         "exe_suffix": ".exe" if target.platform == "windows" else "",
         "shipped": json.dumps(target.shipped),
     }

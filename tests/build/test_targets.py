@@ -68,6 +68,8 @@ def test_shipped_matches_the_python_platform_layer(targets: ModuleType) -> None:
         assert chosen.shipped == t.shipped, t.id
         if t.shipped:
             assert chosen.id == t.platform, t.id
+        if chosen is not platforms.GenericPlatform:  # the OS has its own layer
+            assert chosen.id == t.platform, t.id
             assert chosen.gpu_build == t.engines.gpu, t.id  # the folder the backend looks in
 
 

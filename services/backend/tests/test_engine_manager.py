@@ -72,6 +72,8 @@ def setup(
         (models / "Qwen3-4B-Q4_K_M.gguf").write_bytes(b"")
     c = Components()
     kw.setdefault("watch_interval_s", 0.05)
+    # The manager's logic, the same on every OS: "vulkan" stands for the platform's GPU build.
+    kw.setdefault("gpu_build", Build.VULKAN)
     m = EngineManager(
         root, models, tmp_path / "engine-tmp", c, start_fn=fakes.start, probe_fn=fakes.probe, **kw
     )
@@ -461,5 +463,5 @@ def test_metal_is_the_gpu_build_where_the_platform_names_it(tmp_path: Path) -> N
 def test_the_gpu_build_comes_from_the_platform_layer(tmp_path: Path) -> None:
     from aios_common import platforms
 
-    m, _ = setup(tmp_path, FakeEngines())
+    m, _ = setup(tmp_path, FakeEngines(), gpu_build=None)
     assert m.gpu_build == platforms.current().gpu_build

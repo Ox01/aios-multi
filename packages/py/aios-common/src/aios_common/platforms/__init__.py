@@ -10,6 +10,7 @@ from functools import cache
 
 from aios_common.platforms.base import ChildJob, Hardware, Platform, UnsupportedPlatform
 from aios_common.platforms.generic import GenericPlatform
+from aios_common.platforms.macos import MacOSPlatform
 from aios_common.platforms.posix import PosixPlatform
 from aios_common.platforms.windows import WindowsPlatform
 
@@ -17,6 +18,7 @@ __all__ = [
     "ChildJob",
     "GenericPlatform",
     "Hardware",
+    "MacOSPlatform",
     "Platform",
     "PosixPlatform",
     "UnsupportedPlatform",
@@ -26,9 +28,13 @@ __all__ = [
     "require_shipped",
 ]
 
-# sys.platform -> implementation. Add "darwin" / "linux" here when those ports exist.
-_BY_SYS_PLATFORM: dict[str, type[Platform]] = {"win32": WindowsPlatform}
-_BY_ID: dict[str, type[Platform]] = {"windows": WindowsPlatform, "generic": GenericPlatform}
+# sys.platform -> implementation. Add "linux" here when that port exists.
+_BY_SYS_PLATFORM: dict[str, type[Platform]] = {"win32": WindowsPlatform, "darwin": MacOSPlatform}
+_BY_ID: dict[str, type[Platform]] = {
+    "windows": WindowsPlatform,
+    "macos": MacOSPlatform,
+    "generic": GenericPlatform,
+}
 
 
 @cache

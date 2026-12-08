@@ -1,0 +1,31 @@
+"""macOS on Apple silicon: being ported, not shipped yet (ADR 0018).
+
+Data in ~/Library/Application Support/AIOS, keys in the login Keychain, hardware from sysctl
+(``hardware``), the GPU build is Metal. Child processes start as on every POSIX system
+(``posix``). Nothing kills them yet when the backend is killed outright: the base job does
+nothing, and orphans are ended at the next start (IPC-52; IPC-50 on POSIX is ADR 0018, D1).
+"""
+
+from pathlib import Path
+
+from aios_common.platforms.base import Hardware
+from aios_common.platforms.macos.hardware import hardware
+from aios_common.platforms.posix import PosixPlatform
+
+__all__ = ["MacOSPlatform"]
+
+
+class MacOSPlatform(PosixPlatform):
+    id = "macos"
+    shipped = False
+    keyring_backend = "keyring.backends.macOS.Keyring"
+    gpu_build = "metal"
+
+    def data_dir(self) -> Path:
+        return Path.home() / "Library" / "Application Support" / "AIOS"
+
+    def operator_dir(self) -> Path:
+        return Path("/Library/Application Support/AIOS")
+
+    def hardware(self, disk: Path) -> Hardware:
+        return hardware(disk)

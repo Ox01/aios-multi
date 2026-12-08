@@ -63,14 +63,17 @@ File paths are built with `pathlib` and `node:path`, never with hard-coded separ
 
    Register it in `BY_NODE_PLATFORM`.
 3. **UI:** add an entry to `PLATFORM_TEXT` in `apps/ui/src/lib/platform.ts`, and choose it at start-up. Today `platform` is fixed to Windows; take the id from `window.aios` once there are two.
-4. **Build:**
+4. **Build** (targets: [ADR 0018](adr/0018-build-targets.md)):
+   - `build/targets.json`: an entry for each architecture (`<os>-<arch>`), with `shipped: false`.
+     `uv run python build/targets.py --list` shows them; build tools take `--target <id>`.
    - `build/llama/manifest.json`: add a `platforms.<os>` entry with pinned zips, digests and the binary name.
-   - `build/sqlcipher/pin.json`: the SQLCipher build for that OS, with `ships: true`.
-   - `tools/release/sbom.py`: its `TARGET`.
+   - `build/sqlcipher/pin.json`: the SQLCipher build for each of those targets; `ships: true` and
+     its `cipher_version` before the target ships.
+   - `tools/release/sbom.py --target <id>`: needs nothing new once the two files above have the target.
    - `build/pyinstaller/backend.spec`: the binary name.
    - `apps/desktop/electron-builder.yml`: a `mac:` or `linux:` section.
    - Root `package.json`: a `package:<os>` script.
    - Signing and notarisation for that OS.
 5. **CI:** run the `py-unit`, `ts-unit` and `e2e` jobs on that OS's runner; they already run on Ubuntu with the `generic` fallback. Add a packaging job.
 6. **Security review:** the key store, file permissions on the data folder, and the threat-model limits shown in Settings > About. Have them reviewed (CODEOWNERS covers all three layers).
-7. Set `shipped = True` in both code layers. Update the "runs on Windows only" message and this page.
+7. Set `shipped = True` in both code layers and in `build/targets.json` (tests check they agree). Update the "runs on Windows only" message and this page.

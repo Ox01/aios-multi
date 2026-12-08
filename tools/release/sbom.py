@@ -5,19 +5,23 @@ Covers what ships in the installer:
 * Node production packages of the Electron app and UI (from pnpm-lock.yaml)
 * bundled binaries: Electron, SQLCipher (build/sqlcipher/pin.json), and llama.cpp and
   whisper.cpp built from the sources pinned in build/llama/ and build/whisper/manifest.json
+
+    uv run python tools/release/sbom.py [--target win-x64]   # default: this machine's target
 """
 
+import argparse
 import datetime
 import json
 import re
 import subprocess
+import sys
 import uuid
 from pathlib import Path
 
-# The OS this release is built for (sys.platform name). AIOS ships for Windows only.
-TARGET = "win32"
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "build" / "out" / "sbom"
+sys.path.insert(0, str(ROOT / "build"))
+import targets  # noqa: E402  # build/targets.py, loaded by path (ADR 0018)
 
 
 def python_components() -> list[dict[str, object]]:
@@ -78,7 +82,25 @@ def node_components() -> list[dict[str, object]]:
     return sorted(seen.values(), key=lambda c: str(c["purl"]))
 
 
-def binary_components() -> list[dict[str, object]]:
+def sqlcipher_component(target: targets.Target) -> dict[str, object]:
+    pins = json.loads((ROOT / "build/sqlcipher/pin.json").read_text("utf-8"))
+    if target.id not in pins:
+        raise SystemExit(f"no SQLCipher pin for {target.id} in build/sqlcipher/pin.json")
+    pin = pins[target.id]
+    comp: dict[str, object] = {
+        "type": "library",
+        "name": "sqlcipher",
+        "description": f"SQLCipher Community Edition, bundled in {pin['package']} {pin['version']}",
+        "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+    }
+    if pin["cipher_version"] is not None:  # recorded for a shipped build only
+        cipher = str(pin["cipher_version"]).split()[0]  # "4.19.0 community" -> "4.19.0"
+        comp["version"] = cipher
+        comp["purl"] = f"pkg:github/sqlcipher/sqlcipher@v{cipher}"
+    return comp
+
+
+def binary_components(target: targets.Target) -> list[dict[str, object]]:
     electron = json.loads(
         (ROOT / "apps/desktop/node_modules/electron/package.json").read_text("utf-8")
     )["version"]
@@ -90,18 +112,7 @@ def binary_components() -> list[dict[str, object]]:
             "purl": f"pkg:github/electron/electron@v{electron}",
         },
     ]
-    pin = json.loads((ROOT / "build/sqlcipher/pin.json").read_text("utf-8"))[TARGET]
-    cipher = str(pin["cipher_version"]).split()[0]  # "4.19.0 community" -> "4.19.0"
-    comps.append(
-        {
-            "type": "library",
-            "name": "sqlcipher",
-            "version": cipher,
-            "description": f"SQLCipher Community Edition, bundled in {pin['package']} {pin['version']}",
-            "licenses": [{"license": {"id": "BSD-3-Clause"}}],
-            "purl": f"pkg:github/sqlcipher/sqlcipher@v{cipher}",
-        }
-    )
+    comps.append(sqlcipher_component(target))
     llama = json.loads((ROOT / "build/llama/manifest.json").read_text("utf-8"))
     rel = str(llama.get("llama_cpp_release", ""))
     if re.fullmatch(r"b\d+", rel):
@@ -131,6 +142,14 @@ def binary_components() -> list[dict[str, object]]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="CycloneDX SBOM for one build target")
+    parser.add_argument(
+        "--target", help="target id from build/targets.json (default: this machine)"
+    )
+    args = parser.parse_args()
+    target = targets.by_id(args.target) if args.target else targets.host_target()
+    if not target.shipped:
+        print(f"note: {target.id} is not a shipped target")
     version = json.loads((ROOT / "apps/desktop/package.json").read_text("utf-8"))["version"]
     bom = {
         "bomFormat": "CycloneDX",
@@ -140,13 +159,14 @@ def main() -> None:
         "metadata": {
             "timestamp": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
             "component": {"type": "application", "name": "AIOS", "version": version},
+            "properties": [{"name": "aios:target", "value": target.id}],
         },
-        "components": binary_components() + python_components() + node_components(),
+        "components": binary_components(target) + python_components() + node_components(),
     }
     OUT.mkdir(parents=True, exist_ok=True)
-    target = OUT / "aios-sbom.cdx.json"
-    target.write_text(json.dumps(bom, indent=2) + "\n", "utf-8")
-    print(f"wrote {target.relative_to(ROOT)} ({len(bom['components'])} components)")
+    out = OUT / "aios-sbom.cdx.json"
+    out.write_text(json.dumps(bom, indent=2) + "\n", "utf-8")
+    print(f"wrote {out.relative_to(ROOT)} for {target.id} ({len(bom['components'])} components)")
 
 
 if __name__ == "__main__":

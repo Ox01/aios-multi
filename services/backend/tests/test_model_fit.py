@@ -196,3 +196,54 @@ def test_an_installed_model_already_has_its_space_on_the_drive() -> None:
     m = machine(free_disk_gb=1)
     assert one(m, e).problem == "disk"
     assert fit.estimate(m, [e], installed=[SMALL])[0].runs_on == "processor"
+
+
+# ------------------------------------------------------------------ unified memory (Apple silicon)
+def apple(ram_gb: int, **kw: object) -> fit.Machine:
+    """An Apple silicon Mac: one memory; Metal lets the engine use about two thirds of it (the
+    free memory llama-server reports for MTL0)."""
+    base: dict[str, object] = {
+        "ram_gb": ram_gb,
+        "usable_ram_bytes": ram_gb * GIB,
+        "card_free_bytes": ram_gb * GIB * 2 // 3,
+        "card_gbs": 200.0,
+        "memory_gbs": 200.0,
+        "unified": True,
+    }
+    return machine(**{**base, **kw})
+
+
+def test_unified_memory_runs_a_model_on_the_graphics_processor_when_it_fits_both() -> None:
+    x = one(apple(32), entry(MEDIUM))
+    assert x.runs_on == "card" and x.memory_bytes == 0 and x.card_bytes > 0
+
+
+def test_unified_memory_is_one_budget_never_counted_twice() -> None:
+    # The graphics side reports lots of free memory, but it is the same memory the system needs.
+    e = entry(QWEN27, context_bytes_per_token=0)
+    tight = e.size_bytes + fit.ENGINE_BUFFERS_BYTES + fit.SYSTEM_RESERVE_BYTES - 1
+    x = one(apple(64, usable_ram_bytes=tight, card_free_bytes=48 * GIB), e)
+    assert x.runs_on is None and x.problem == "memory"
+
+
+def test_unified_memory_beyond_what_the_graphics_may_use_runs_on_the_processor() -> None:
+    e = entry(MEDIUM, context_bytes_per_token=0)
+    x = one(apple(32, card_free_bytes=e.size_bytes // 2), e)
+    assert x.runs_on == "processor" and x.card_bytes == 0
+
+
+@pytest.mark.parametrize("ram_gb", [16, 24, 36, 64])
+def test_unified_memory_never_splits_a_model(ram_gb: int) -> None:
+    found = fit.estimate(apple(ram_gb), catalogue.entries(), None)
+    assert found and all(x.runs_on in ("card", "processor", None) for x in found)
+    assert any(x.runs_on == "card" for x in found)  # Metal is used where a model fits
+
+
+def test_unified_memory_keeps_the_free_memory_of_built_in_graphics() -> None:
+    row = HardwareProfile(
+        cpu="Apple M2 Pro", cores=12, ram_gb=32, gpu_name="Apple M2 Pro graphics", vram_gb=None,
+        gpu_driver_ok=True, free_disk_gb=500, os="macOS 15.2", usable_ram_bytes=32 * GIB,
+        card_free_bytes=21 * GIB, card_integrated=True, unified_memory=True,
+    )  # fmt: skip
+    m = hardware.machine(row)
+    assert m.card_free_bytes == 21 * GIB and m.unified is True

@@ -69,10 +69,10 @@ These need no change for a port:
 - The screens.
 - The model catalogue.
 
-File paths are built with `pathlib` and `node:path`, never with hard-coded separators. One known
-difference is not hidden behind a layer yet: on Apple silicon the graphics processor shares the
-system memory (`Hardware.unified_memory`), which the fit rule (`apps/models/fit.py`) has to treat
-as one budget.
+File paths are built with `pathlib` and `node:path`, never with hard-coded separators. The
+model fit rule (`apps/models/fit.py`) is the same everywhere, with one input the platform sets:
+on Apple silicon the graphics processor shares the system memory (`Hardware.unified_memory`), so
+card and system memory are one budget there.
 
 ## Adding another OS (checklist)
 

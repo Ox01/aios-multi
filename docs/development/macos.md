@@ -71,6 +71,5 @@ fallback (Windows wording) until their macOS layers land.
 ## What is not there yet
 
 - The Electron and UI macOS layers (how the app bundle starts the backend, macOS wording).
-- A fit rule for unified memory (the graphics processor shares the system memory).
 - Metal builds of the engines.
 - An app bundle and a disk image (unsigned at first; signing and notarisation are ADR 0018, D2).

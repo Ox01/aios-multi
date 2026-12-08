@@ -219,7 +219,7 @@ export function ComputerSection() {
             <Ledger
               rows={[
                 { k: 'CPU cores', v: hardware.cores, mono: true },
-                { k: 'VRAM', v: gpu ? `${gpu.vram_gb} GB` : 'None', mono: true, hint: gpu ? (gpu.driver_ok ? 'Driver OK' : 'Driver not responding') : undefined },
+                { k: 'VRAM', v: gpu ? (hardware.unified_memory ? 'Shared with the processor' : `${gpu.vram_gb} GB`) : 'None', mono: true, hint: gpu ? (gpu.driver_ok ? 'Driver OK' : 'Driver not responding') : undefined },
                 { k: 'Recommended tier', v: tier ? `${tier === 'small' ? 'Small' : 'Medium'} (${sizeWord(tier)})` : 'Below minimum' },
               ]}
             />

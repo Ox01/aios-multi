@@ -68,6 +68,8 @@ class HardwareProfile(Timestamps, Base):
     card_free_bytes: Mapped[int | None] = mapped_column(BigInteger)
     card_integrated: Mapped[bool | None] = mapped_column(Boolean)
     physical_cores: Mapped[int | None] = mapped_column(Integer)
+    # The graphics processor shares the system memory (Apple silicon); None on older profiles.
+    unified_memory: Mapped[bool | None] = mapped_column(Boolean)
 
 
 class Benchmark(Base):

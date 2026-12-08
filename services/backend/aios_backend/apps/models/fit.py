@@ -5,8 +5,11 @@ Pure logic, the same on every OS; the hardware comes from the platform layer and
 
 1. Budget. Graphics card: the free memory llama-server reports, minus the 1 GiB it keeps free
    itself (``--fit``). Built-in graphics share system memory and count as no card. System
-   memory: what Windows can use, minus room for Windows, other programs and AIOS. Installed
-   memory is only for the 8 GB minimum.
+   memory: what the OS can use, minus room for the OS, other programs and AIOS. Installed
+   memory is only for the 8 GB minimum. Unified memory (Apple silicon) is one budget: the model
+   runs fully on the graphics processor when it fits both the system memory budget and what
+   the OS lets the graphics processor use (the free memory the engine reports), otherwise
+   only on the processor. It is never split, and nothing is counted twice.
 2. Fit. Fully on the card; split (a mixture-of-experts model moves its experts to system
    memory first, any other model moves whole layers); only on the processor; or it does not
    fit. System memory is only needed for what is not on the card.
@@ -73,6 +76,9 @@ class Machine:
     memory_gbs: float | None  # system memory peak bandwidth
     card_free_bytes: int  # free memory on the graphics card the engine uses; 0 = none
     card_gbs: float | None  # the card's peak bandwidth
+    # The graphics processor shares the system memory (Apple silicon): card and system memory
+    # are one budget, not two.
+    unified: bool = False
 
 
 @dataclass(frozen=True)
@@ -136,6 +142,12 @@ def _placement(
     expert = entry.size_bytes - dense
     share = entry.expert_share_per_token
 
+    if m.unified:
+        if entry.size_bytes + fixed > memory:
+            return None, "memory", 0.0, 0.0
+        if entry.size_bytes + fixed <= card:
+            return "card", None, dense + expert_read, 0.0
+        return "processor", None, 0.0, dense + expert_read
     if entry.size_bytes + fixed <= card:
         return "card", None, dense + expert_read, 0.0
     if card > fixed and expert and dense + fixed <= card:

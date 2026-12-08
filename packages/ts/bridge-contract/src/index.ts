@@ -821,6 +821,8 @@ export const Hardware = z.object({
   checked_at: z.string(),
   /** Memory type and speed, e.g. "DDR5-5600", when the firmware says. */
   memory: z.string().nullable().optional(),
+  /** The graphics processor shares the system memory (Apple silicon): no memory of its own. */
+  unified_memory: z.boolean().optional(),
   /** Every catalogue model on this computer. */
   models: z.array(ModelFit).optional(),
   /** The latest benchmark on this machine; null until one has run. */

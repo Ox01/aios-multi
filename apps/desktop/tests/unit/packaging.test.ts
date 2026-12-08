@@ -63,6 +63,7 @@ describe("macOS packaging (unsigned test build)", () => {
       { target: "zip", arch: ["arm64"] },
     ]);
     expect(config.mac.identity).toBeNull();
+    expect(config.mac.minimumSystemVersion).toBe("15.0"); // ADR 0018, D7
     expect(config.mac.extendInfo.NSMicrophoneUsageDescription).toMatch(/dictate/);
     const to = config.extraResources.map((r: Resource) => r.to);
     expect(to).toEqual(

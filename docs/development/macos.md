@@ -1,7 +1,8 @@
 # Developing on macOS
 
 macOS on Apple silicon is a build target (`macos-arm64` in `build/targets.json`) that is being
-ported ([ADR 0018](../adr/0018-build-targets.md)) and does not ship yet. Development and the tests
+ported ([ADR 0018](../adr/0018-build-targets.md)) and does not ship yet. It needs **macOS 15
+(Sequoia) or later** on an Apple silicon Mac (ADR 0018, D7); Intel Macs are not supported. Development and the tests
 run here: CI runs the Python, TypeScript and end-to-end suites on a macOS runner. The desktop app
 runs on the development fallback platform until the macOS platform layer lands, and there is no
 installer yet.
@@ -74,8 +75,8 @@ profiles run. The browser preview shows the macOS wording with `?platform=macos`
 ## 4. A test build of the app
 
 macOS does not ship yet, so a packaged app is a **test build**: it says so at every start and
-must not be used with real data. It is unsigned until Developer ID signing and notarisation are
-set up (ADR 0018, D2), and it does not update itself.
+must not be used with real data. It is unsigned: there is no signing while AIOS is developed
+(ADR 0018, D2), so it does not update itself. macOS will not open it on a version older than 15.
 
 On a Mac with the tools above:
 
@@ -103,6 +104,6 @@ The evidence verifier ships inside the app: `/Applications/AIOS.app/Contents/Res
 
 ## What is not there yet
 
-- Signing and notarisation (ADR 0018, D2), and with them auto-update.
+- Signing and notarisation, and with them auto-update: not while AIOS is developed (ADR 0018, D2).
 - Engines that die with the backend when it is killed outright (ADR 0018, D1).
 - Removing data on uninstall and the offline model package next to the installer (ADR 0018, D4).

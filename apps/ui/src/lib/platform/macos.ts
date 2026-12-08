@@ -4,7 +4,7 @@ import type { PlatformText } from "./types";
 export const MACOS: PlatformText = {
   id: "macos",
   os: "macOS",
-  osVersions: "macOS 13.3 or later on Apple silicon",
+  osVersions: "macOS 15 Sequoia or later on Apple silicon",
   keyStore: "the login Keychain",
   account: "macOS user account",
   signIn: "Mac login password",

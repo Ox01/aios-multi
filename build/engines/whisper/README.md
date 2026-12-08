@@ -33,7 +33,7 @@ The variants each target builds are in `build/targets.json`: `cpu` and `metal` o
 (Metal shaders compiled into the library, Metal off in the `cpu` build), `cpu` and `vulkan` on
 Linux. On macOS and Linux the program finds its libraries next to itself (rpath `@loader_path` /
 `$ORIGIN`), so `build/out/whisper/<variant>/` works wherever it is copied. macOS builds target
-macOS 13.3 or later until the minimum version is decided (ADR 0018, D7). Neither OS ships yet.
+macOS 15 or later, AIOS's minimum (ADR 0018, D7). Neither OS ships yet.
 
 ## The patch
 

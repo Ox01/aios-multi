@@ -1,8 +1,8 @@
 // The macOS part of the packaged app's configuration (ADR 0018). Merged into
 // apps/desktop/electron-builder.config.mjs; paths are relative to apps/desktop.
 //
-// Unsigned until Developer ID signing and notarisation are set up (ADR 0018, D2): such a build is
-// for internal testing (see docs/development/macos.md), and it has no auto-update.
+// Unsigned: no signing while AIOS is developed (ADR 0018, D2). Such a build is for internal testing
+// (see docs/development/macos.md), and it has no auto-update.
 export default function macos({ target }) {
   return {
     extraResources: [
@@ -13,10 +13,11 @@ export default function macos({ target }) {
       target: target.package.map((format) => ({ target: format, arch: [target.arch] })),
       icon: "../../build/icons/icon.icns",
       category: "public.app-category.productivity",
-      // Oldest macOS AIOS runs on: the engines' deployment target (build/engines/build.py).
-      // Interim until the minimum macOS version is decided (ADR 0018, D7).
-      minimumSystemVersion: "13.3",
-      // No signing identity yet (D2). The hardened runtime and its entitlements are prepared.
+      // Oldest macOS AIOS runs on (ADR 0018, D7), the same as the engines' deployment target
+      // (build/engines/build.py). macOS refuses to open the app on anything older.
+      minimumSystemVersion: "15.0",
+      // No signing identity (D2: none while AIOS is developed). The hardened runtime and its
+      // entitlements are prepared for when signing comes.
       identity: null,
       hardenedRuntime: false,
       entitlements: "../../build/platforms/macos/entitlements.mac.plist",

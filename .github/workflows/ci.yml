@@ -153,6 +153,7 @@ jobs:
     needs: [py-unit, engines-macos-arm64]          # not macos-checks: it runs alongside, so the DMG waits for one macOS runner fewer
     uses: ./.github/workflows/package.yml
     with: { target: macos-arm64 }
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:macos')   # as macos-checks
 
   package-linux-x64:
     name: linux-x64 package

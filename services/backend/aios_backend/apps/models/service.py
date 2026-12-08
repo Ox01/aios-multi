@@ -45,7 +45,7 @@ from db.base import utcnow
 from db.session import Database
 
 DOWNLOAD_SUFFIX = ".download"
-# Where the installer puts the model files of an offline package (build/installer/installer.nsh).
+# Where the installer puts the model files of an offline package (build/platforms/windows/installer/installer.nsh).
 PACKAGE_FOLDER = "offline"
 
 

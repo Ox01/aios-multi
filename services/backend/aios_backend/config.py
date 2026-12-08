@@ -108,7 +108,7 @@ class Settings:
 
 def _engine_root() -> Path:
     """Installed: resources/backend/backend.exe next to resources/llama/{cpu,vulkan}/
-    (electron-builder.yml). From source: the output of build/llama/build.py."""
+    (electron-builder.yml). From source: the output of build/engines/build.py llama."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parents[1] / "llama"
     return REPO_ROOT / "build" / "out" / "llama"
@@ -116,7 +116,7 @@ def _engine_root() -> Path:
 
 def _voice_root() -> Path:
     """Installed: resources/whisper/{cpu,vulkan}/ next to resources/backend/. From source: the
-    output of build/whisper/build.py."""
+    output of build/engines/build.py whisper."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parents[1] / "whisper"
     return REPO_ROOT / "build" / "out" / "whisper"
@@ -125,7 +125,7 @@ def _voice_root() -> Path:
 def _models_dir() -> Path:
     """Installed: ``<install folder>/models``, next to the program on the drive the user chose
     in the installer (backend.exe is ``<install folder>/resources/backend/backend.exe``). The
-    installer keeps this folder on update (build/installer/installer.nsh). From source: the
+    installer keeps this folder on update (build/platforms/windows/installer/installer.nsh). From source: the
     per-user data folder."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parents[2] / "models"

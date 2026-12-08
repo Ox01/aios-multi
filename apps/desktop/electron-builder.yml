@@ -18,14 +18,14 @@ extraResources:
     to: verifier/dist
   - from: ../verifier-cli/package.json
     to: verifier/package.json
-  - from: ../../build/installer/aios-verify.cmd
+  - from: ../../build/platforms/windows/installer/aios-verify.cmd
     to: verifier/aios-verify.cmd
-  # llama-server CPU + Vulkan, built from the source pinned in build/llama/manifest.json (build/llama/build.py)
+  # llama-server CPU + Vulkan, built from the source pinned in build/engines/llama/manifest.json (build/engines/build.py llama)
   - from: ../../build/out/llama/cpu
     to: llama/cpu
   - from: ../../build/out/llama/vulkan
     to: llama/vulkan
-  # whisper-server CPU + Vulkan (speech to text, ADR 0016), from build/whisper/manifest.json
+  # whisper-server CPU + Vulkan (speech to text, ADR 0016), from build/engines/whisper/manifest.json
   - from: ../../build/out/whisper/cpu
     to: whisper/cpu
   - from: ../../build/out/whisper/vulkan
@@ -44,10 +44,10 @@ win:
   target: [nsis]
   # AIOS Soft Square app icon (dark A on a white rounded tile), made by build/icons/make_icons.py
   icon: ../../build/icons/icon.ico
-  # Every .exe/.dll is signed through build/signing/azure-sign.js (B-04); credentials come
+  # Every .exe/.dll is signed through build/platforms/windows/signing/azure-sign.js (B-04); credentials come
   # from masked CI variables only.
   signtoolOptions:
-    sign: ../../build/signing/azure-sign.js
+    sign: ../../build/platforms/windows/signing/azure-sign.js
     publisherName: "PLACEHOLDER - legal entity name"
 nsis:
   oneClick: false
@@ -60,7 +60,7 @@ nsis:
   installerIcon: ../../build/icons/icon.ico
   uninstallerIcon: ../../build/icons/icon.ico
   installerHeaderIcon: ../../build/icons/icon.ico
-  include: ../../build/installer/installer.nsh   # "remove my data?" on uninstall, default No (AC-22)
+  include: ../../build/platforms/windows/installer/installer.nsh   # "remove my data?" on uninstall, default No (AC-22)
 publish:
   provider: generic
   url: https://updates.example.eu/aios   # B-06: real update-feed host from A-05

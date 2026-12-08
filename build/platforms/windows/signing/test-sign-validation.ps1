@@ -1,9 +1,9 @@
 # A-01: sign a throwaway test executable and record the result.
 #
-#   powershell -File build/signing/test-sign-validation.ps1 -Publisher "Exact Legal Entity Name"
+#   powershell -File build/platforms/windows/signing/test-sign-validation.ps1 -Publisher "Exact Legal Entity Name"
 #
 # 1. Compiles a tiny console exe (aios-signing-test.exe) with the C# compiler built into Windows.
-# 2. Signs it with build/signing/sign.ps1 (Azure Artifact Signing; needs the same AIOS_SIGN_* and
+# 2. Signs it with build/platforms/windows/signing/sign.ps1 (Azure Artifact Signing; needs the same AIOS_SIGN_* and
 #    AZURE_* variables as the release job, set in this terminal only, never written to a file).
 # 3. Checks the signature and that the signer name matches -Publisher.
 # 4. Writes build/out/signing-test/result.json, to be copied into docs/signing/A-01-validation.md.
@@ -15,7 +15,7 @@ param(
   [switch]$SkipSign          # only build + check (shows "NotSigned"; useful to test the script itself)
 )
 $ErrorActionPreference = "Stop"
-$root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+$root = Resolve-Path (Join-Path $PSScriptRoot "..\..\..\..")
 $out = Join-Path $root "build\out\signing-test"
 New-Item -ItemType Directory -Force $out | Out-Null
 $exe = Join-Path $out "aios-signing-test.exe"

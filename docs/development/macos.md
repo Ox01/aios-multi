@@ -64,12 +64,14 @@ The same three commands as on the other systems, each in its own terminal: `pnpm
 
 The backend uses the macOS platform layer (`aios_common/platforms/macos/`): data in
 `~/Library/Application Support/AIOS`, keys in the login Keychain, hardware read with sysctl, and
-Metal as the GPU build. macOS is not shipped yet, so the backend's desktop profile refuses to
-start; development and test profiles run. Electron main and the UI still use the development
-fallback (Windows wording) until their macOS layers land.
+Metal as the GPU build. Electron main and the UI have their macOS layers too: the backend runs in
+its own process group, Electron keeps its own files in `.../AIOS/electron`, the app has a Mac
+menu (with Edit, so copy and paste work), the microphone goes through the macOS permission
+prompt, and the screens use macOS wording (Keychain, FileVault, ⌘K). macOS is not shipped yet,
+so the installed app and the backend's desktop profile refuse to start; development and test
+profiles run. The browser preview shows the macOS wording with `?platform=macos`.
 
 ## What is not there yet
 
-- The Electron and UI macOS layers (how the app bundle starts the backend, macOS wording).
 - Metal builds of the engines.
 - An app bundle and a disk image (unsigned at first; signing and notarisation are ADR 0018, D2).

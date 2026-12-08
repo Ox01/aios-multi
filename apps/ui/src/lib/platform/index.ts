@@ -6,13 +6,14 @@
  * The OS comes from Electron main (`system.platform()`), chosen once before the first render
  * (`selectPlatform`). Read `platform` while rendering, never when a module loads.
  */
+import { MACOS } from "./macos";
 import type { PlatformText } from "./types";
 import { WINDOWS } from "./windows";
 
 export type { PlatformText } from "./types";
 
-/** Platforms AIOS ships for, by id. Add an entry when another OS is ported. */
-export const PLATFORM_TEXT: Record<string, PlatformText> = { windows: WINDOWS };
+/** The wording of each OS that has its own, by id. Add an entry when another OS is ported. */
+export const PLATFORM_TEXT: Record<string, PlatformText> = { windows: WINDOWS, macos: MACOS };
 
 /** The wording for this installation. Windows until `selectPlatform` chooses. */
 export let platform: PlatformText = WINDOWS;

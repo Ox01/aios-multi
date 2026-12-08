@@ -1,5 +1,6 @@
 import { BrowserWindow, app, shell } from "electron";
 import path from "node:path";
+import { currentPlatform } from "./platform/index.js";
 
 /** Strict CSP: no remote scripts, no inline script, no network from the renderer. */
 export const CSP = [
@@ -76,9 +77,14 @@ export async function createMainWindow(): Promise<BrowserWindow> {
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   const session = win.webContents.session;
-  session.setPermissionRequestHandler((wc, perm, cb, details) =>
-    cb(wc === win.webContents && allowPermission(perm, details as MediaDetails)),
-  );
+  session.setPermissionRequestHandler((wc, perm, cb, details) => {
+    const allowed = wc === win.webContents && allowPermission(perm, details as MediaDetails);
+    if (!allowed || perm !== "media") return cb(allowed);
+    // The microphone: the page may use it; the OS may still ask the user (macOS).
+    void currentPlatform()
+      .askMicrophone()
+      .then(cb, () => cb(false));
+  });
   session.setPermissionCheckHandler(
     (wc, perm, _origin, details) => wc === win.webContents && allowPermission(perm, details as MediaDetails),
   );

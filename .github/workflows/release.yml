@@ -74,7 +74,7 @@ jobs:
       - name: Fail on any unsigned PE file
         run: powershell -File build/signing/verify-signatures.ps1 apps/desktop/release
       - name: SBOM for this exact build (B-05)
-        run: uv run python tools/release/sbom.py
+        run: uv run python tools/release/sbom.py --target win-x64
       - name: Stage (and upload, if configured) the update feed (B-06)
         run: node tools/release/publish-update-feed.mjs apps/desktop/release
         env:

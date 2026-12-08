@@ -49,8 +49,8 @@ pnpm install --frozen-lockfile                  # Node packages exactly from pnp
 pnpm check:all                                  # must end green (includes pnpm test:e2e)
 ```
 
-On Linux `uv sync` installs `sqlcipher3-binary`, the SQLCipher build pinned for `linux-x64` in
-`build/sqlcipher/pin.json`. It is for development and CI only until Linux ships.
+`uv sync` installs `sqlcipher3` 0.6.4, the same SQLCipher build (4.19.0 community) as on every
+other target (`build/sqlcipher/pin.json`).
 
 ## 3. Run and verify
 

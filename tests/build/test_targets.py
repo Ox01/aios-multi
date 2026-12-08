@@ -101,3 +101,16 @@ def test_host_target(
 def test_unknown_target_names_the_known_ones(targets: ModuleType) -> None:
     with pytest.raises(targets.UnknownTarget, match="win-x64"):
         targets.by_id("beos-x86")
+
+
+def test_sqlcipher_pins_match_the_backend_dependency(targets: ModuleType) -> None:
+    """build/sqlcipher/pin.json and services/backend/pyproject.toml change together (CLAUDE.md)."""
+    import tomllib
+
+    project = tomllib.loads((ROOT / "services/backend/pyproject.toml").read_text("utf-8"))
+    deps = [d for d in project["project"]["dependencies"] if d.startswith("sqlcipher3")]
+    assert deps == ["sqlcipher3==0.6.4"] or all(";" in d for d in deps), deps
+    pins = json.loads((BUILD / "sqlcipher" / "pin.json").read_text("utf-8"))
+    for target_id in targets.load():
+        pin = pins[target_id]
+        assert f"{pin['package']}=={pin['version']}" in [d.split(";")[0].strip() for d in deps]

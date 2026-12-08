@@ -73,7 +73,7 @@ The next platform is macOS on Apple Silicon, then Linux.
 | D3 | Linux package formats (AppImage, deb, rpm) | CI publishes an unpacked folder and a `tar.gz` | Linux packaging |
 | D4 | AC-22 (remove data on uninstall) and the offline model package next to the installer, on DMG and Linux | Not offered there; documented gap | `shipped` on macOS or Linux; spec owner |
 | D5 | Linux without a Secret Service | Refuse to start, with a clear screen (FR-30) | Linux security review |
-| D6 | SQLCipher on macOS: wheel or built from source | Settled by a spike; aim for the same SQLCipher version on every target | macOS development set-up |
+| D6 | SQLCipher on macOS: wheel or built from source | **Resolved 2026-12-08:** the same `sqlcipher3` 0.6.4 wheel (SQLCipher 4.19.0 community) on every target; ADR 0015 amended | macOS development set-up |
 | D7 | Minimum macOS version | electron-builder default | macOS packaging |
 
 **Consequences.**

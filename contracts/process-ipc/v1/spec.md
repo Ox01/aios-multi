@@ -32,6 +32,9 @@ appears in argv, the environment, logs, renderer state or files.
 | `evidence-writer.exe` | `backend.exe` | `derive(T, evidence-writer)` | writer API (bearer = that token) | `evidence.db`, the evidence signing key |
 | `llama-server.exe` | `backend.exe` | `derive(T, engine)` | OpenAI-compatible engine (API key = that token) | nothing; it reads only the model file |
 
+Program names in this contract are the Windows ones; on macOS and Linux the same programs have no
+`.exe` suffix. What else differs per OS is in section 16; the rules are the same on every OS.
+
 - **IPC-01** Exactly these five processes exist in v1. A process MUST NOT start a process this
   table does not list.
 - **IPC-02** The local AI gateway is a module inside `backend.exe` with its own loopback
@@ -60,7 +63,7 @@ appears in argv, the environment, logs, renderer state or files.
 
 1. The parent spawns the child with its own stdin pipe and stdout pipe and no secret in argv
    or the environment. Electron main passes only `SystemRoot` and `LOCALAPPDATA` to the
-   packaged backend.
+   packaged backend on Windows (other OSes: section 16).
 2. **IPC-12** The parent writes **one frame** to the child's stdin and closes it: one JSON
    object (UTF-8), then a single LF, at most 4096 bytes, valid against
    `token-handshake.schema.json`: `{"token": "<T>", "api_port": 0}`.
@@ -148,7 +151,7 @@ Implemented once in `aios_common.asgi_auth.LoopbackTokenMiddleware`, before rout
   a private folder under the data folder. No `APPDATA`, `PROGRAMDATA` or `LLAMA_*`
   variables: llama-server reads options from `LLAMA_ARG_*` variables and from `config.ini`
   under `%APPDATA%` and `%PROGRAMDATA%`. Reference: `minimal_env()` in
-  `tests/engine/test_engine.py`.
+  `tests/engine/test_engine.py`. This is the Windows environment; other OSes: section 16.
 - **IPC-33** llama-server prints no READY line. The backend polls the engine's `GET /health`
   until it answers 200 (503 = still loading) and reports the engine state in its own `/health`
   (`engine`: `not_started` → `starting` → `ok`, or `failed`). The renderer never sees the
@@ -203,7 +206,8 @@ Implemented once in `aios_common.asgi_auth.LoopbackTokenMiddleware`, before rout
 
 - **IPC-50** The **backend owns the Job Object**: it creates one Windows Job Object with
   `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and assigns the evidence writer and every llama-server
-  to it, so they die with the backend however the backend ends.
+  to it, so they die with the backend however the backend ends. Other OSes: section 16; this
+  rule must hold there before that OS ships.
 - **IPC-51** Electron main stops the backend when the app quits. The backend also exits when
   its parent process is gone, so a crashed Electron main cannot leave it running.
 - **IPC-52** At start-up the backend ends llama-server processes left over from a crash
@@ -310,3 +314,27 @@ new version.
 - [x] M-19 / SR-08 / AC-10: where the token may not appear — section 3, IPC-11.
 - [ ] Confirm whether the Master fixes the backend start timeout (120 s, raised from 30 s after
   the first start on a clean machine took longer) and an engine start timeout.
+
+## 16 Platforms (ADR 0018)
+
+The rules above hold on every OS AIOS ships for. Where a rule names a Windows mechanism, this is
+how each OS meets it. macOS and Linux do not ship yet (`build/targets.json`); a row marked
+**pending** must be met before that OS ships, and nothing here changes what Windows does.
+
+| Rule | Windows (`win-x64`, shipped) | macOS (`macos-arm64`) | Linux (`linux-x64`) |
+| --- | --- | --- | --- |
+| Program names | `backend.exe`, `evidence-writer.exe`, `llama-server.exe`, `whisper-server.exe` | no suffix | no suffix |
+| Section 4 step 1: backend environment | `SystemRoot`, `LOCALAPPDATA` | `HOME`, `TMPDIR` | pending (Linux port) |
+| IPC-14 exclusive port | `SO_EXCLUSIVEADDRUSE` | no reuse option is set (no `SO_REUSEADDR` or `SO_REUSEPORT`), so no other socket can bind the same address and port while it is in use | as macOS |
+| IPC-32 engine environment | `SystemRoot`, `PATH` = own folder + System32, private `TEMP`/`TMP` | `PATH` = own folder + `/usr/bin:/bin`; `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` = a private folder; libraries found next to the program (rpath), never through `DYLD_*` | as macOS, with `$ORIGIN` and no `LD_*` |
+| IPC-40 evidence writer environment | as IPC-32 (Credential Manager needs nothing more) | as IPC-32, but `HOME` is the user's real home folder: the login keychain, which holds the writer's signing key, is found through it (`Platform.keystore_env`) | pending (Linux port: Secret Service) |
+| IPC-50 children die with the backend | Job Object with kill-on-close | **pending** (ADR 0018, D1): children stop when the backend stops normally; after the backend is killed outright they are ended at the next start (IPC-52) | **pending**, as macOS |
+| IPC-51 the backend stops with the app | `taskkill /T` stops the backend's process tree | the backend runs in its own process group; SIGTERM, then SIGKILL after a grace period, to the whole group | as macOS |
+| IPC-52 orphan clean-up | an orphan's parent is gone | an orphan is re-parented to launchd (pid 1) | re-parented to init (pid 1) or a session subreaper: pending (Linux port) |
+| IPC-53 handles not inherited | `close_fds` (default) | `close_fds` (default) | `close_fds` (default) |
+
+Proven so far on macOS and Linux: the POSIX child environment
+(`packages/py/aios-common/tests/test_platforms.py::test_posix_children_get_a_private_minimal_environment`),
+the process-group stop (`apps/desktop/tests/unit/posix.test.ts`), the engine and voice engine
+tests of section 12 on the Linux CPU builds (CI `linux-x64 engines`) and on the macOS builds
+(CI `macos-arm64 engines`, not yet a required check).

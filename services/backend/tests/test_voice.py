@@ -2,7 +2,7 @@
 API, and an end-to-end run on the real whisper-server when one is built.
 
 The stand-ins below make the first three run everywhere in seconds. The real server needs
-AIOS_WHISPER_SERVER, AIOS_WHISPER_MODEL and AIOS_WHISPER_SAMPLE (CI: whisper-linux, as for
+AIOS_WHISPER_SERVER, AIOS_WHISPER_MODEL and AIOS_WHISPER_SAMPLE (CI: linux-x64 engines, as for
 tests/voice/test_whisper_server.py).
 """
 

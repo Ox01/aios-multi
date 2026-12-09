@@ -1,0 +1,74 @@
+"""CI covers the build targets (ADR 0018), and the required checks name jobs that exist.
+
+ci.yml calls .github/workflows/engines.yml and package.yml once per target, as jobs named
+"<target> engines" and "<target> package". Read as text: no YAML parser is a dependency.
+"""
+
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+CI = (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8")
+RULESET = json.loads((ROOT / "tools" / "github" / "main-ruleset.json").read_text("utf-8"))
+JOB = re.compile(
+    r"^  [\w-]+:\n    name: (\S+) (engines|package)\n    (?:needs: .*\n    )?uses: (\S+)", re.M
+)
+
+
+@pytest.fixture(scope="module")
+def targets() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("aios_build_targets", ROOT / "build/targets.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def target_jobs() -> set[tuple[str, str]]:
+    found = set()
+    for target, kind, uses in JOB.findall(CI):
+        assert uses == f"./.github/workflows/{kind}.yml", (target, kind, uses)
+        found.add((target, kind))
+    return found
+
+
+def test_every_target_job_names_a_known_target(targets: ModuleType) -> None:
+    known = set(targets.load())
+    jobs = target_jobs()
+    assert jobs, "no per-target jobs found in ci.yml"
+    assert {target for target, _ in jobs} <= known
+
+
+def test_every_shipped_target_is_built_and_packaged_in_ci(targets: ModuleType) -> None:
+    jobs = target_jobs()
+    for t in targets.load().values():
+        if t.shipped:
+            assert (t.id, "engines") in jobs and (t.id, "package") in jobs, t.id
+
+
+def test_required_checks_name_jobs_that_exist() -> None:
+    jobs = target_jobs()
+    rules = [r for r in RULESET["rules"] if r["type"] == "required_status_checks"]
+    contexts = [c["context"] for r in rules for c in r["parameters"]["required_status_checks"]]
+    for context in contexts:
+        caller = context.split(" / ")[0]
+        if " " in caller and not caller.endswith(")"):  # "<target> engines" or "<target> package"
+            target, kind = caller.split(" ")
+            assert (target, kind) in jobs, context
+        else:  # a job of ci.yml itself, e.g. "py-unit (windows-latest)"
+            assert re.search(rf"^  {re.escape(caller.split(' ')[0])}:", CI, re.M), context
+
+
+def test_github_outputs(targets: ModuleType) -> None:
+    outputs = targets.github_outputs(targets.by_id("win-x64"))
+    assert outputs["runner"] == "windows-latest"
+    assert outputs["exe_suffix"] == ".exe"
+    assert json.loads(outputs["variants"]) == ["cpu", "vulkan"]
+    assert targets.github_outputs(targets.by_id("linux-x64"))["exe_suffix"] == ""

@@ -5,6 +5,7 @@ tool takes ``--target <id>`` and defaults to the machine it runs on (``host_targ
 
     uv run python build/targets.py            # the id of this machine's target
     uv run python build/targets.py --list     # every target, one per line, with its status
+    python3 build/targets.py --github win-x64 >> "$GITHUB_OUTPUT"   # CI: a target's settings
 
 Other tools load this file by path (``build/`` is not a package):
 
@@ -106,13 +107,29 @@ def host_target() -> Target:
     return found
 
 
+def github_outputs(target: Target) -> dict[str, str]:
+    """What a CI job needs to know about a target, as GitHub Actions step outputs."""
+    return {
+        "id": target.id,
+        "platform": target.platform,
+        "runner": target.runner,
+        "variants": json.dumps(list(target.engines.variants)),
+        "exe_suffix": ".exe" if target.platform == "windows" else "",
+        "shipped": json.dumps(target.shipped),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--list", action="store_true", help="list every target")
+    parser.add_argument("--github", metavar="ID", help="print a target as key=value step outputs")
     args = parser.parse_args()
     if args.list:
         for t in load().values():
             print(f"{t.id}\t{'shipped' if t.shipped else 'not shipped'}")
+    elif args.github:
+        for key, value in github_outputs(by_id(args.github)).items():
+            print(f"{key}={value}")
     else:
         print(host_target().id)
 

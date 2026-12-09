@@ -1,0 +1,75 @@
+# Reusable: build the backend for one build target, smoke-test it, and package the app when the
+# target has packaging (ADR 0018). Called by ci.yml once per target; uses the engines its
+# engines.yml run uploaded. Unsigned: signing happens only in release.yml.
+#   backend + evidence writer build and start (B-03 / AC-23; D-01 / AC-10 on a shipped target)
+#   installer as an artefact (B-02 step two)
+name: package
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: Target id from build/targets.json
+        required: true
+        type: string
+      package:
+        description: Build the installer too (the OS has build/platforms/<os>/electron-builder.mjs)
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  target:
+    runs-on: ubuntu-latest
+    outputs:
+      runner: ${{ steps.t.outputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        run: python3 build/targets.py --github "${{ inputs.target }}" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: target
+    name: build
+    runs-on: ${{ needs.target.outputs.runner }}
+    env:
+      AIOS_TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { node: "${{ inputs.package }}" }
+      - if: inputs.package
+        uses: actions/download-artifact@v4         # patched llama-server builds (engines.yml)
+        with:
+          pattern: ${{ inputs.target }}-llama-*
+          path: build/out/llama
+          merge-multiple: true
+      - if: inputs.package
+        uses: actions/download-artifact@v4         # patched whisper-server builds (engines.yml)
+        with:
+          pattern: ${{ inputs.target }}-whisper-*
+          path: build/out/whisper
+          merge-multiple: true
+      - run: uv run pyinstaller build/backend/backend.spec --distpath build/out --workpath build/out/work --noconfirm
+      - run: uv run pyinstaller build/backend/evidence-writer.spec --distpath build/out --workpath build/out/work-writer --noconfirm
+      - run: uv run python tools/smoke_backend.py --target ${{ inputs.target }}
+      - if: inputs.package
+        run: pnpm build
+      - if: inputs.package
+        run: pnpm --filter @aios/desktop package   # unsigned: AIOS_SIGN is set only in release.yml
+      - if: inputs.package
+        uses: actions/upload-artifact@v4
+        with:
+          name: aios-${{ inputs.target }}-unsigned
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/*.tar.gz
+            build/out/backend/
+            build/out/llama/manifest-*.json
+            build/out/whisper/manifest-*.json
+          retention-days: 14                       # artefact retention (B-02)

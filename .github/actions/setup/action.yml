@@ -1,0 +1,27 @@
+name: Set up AIOS
+description: >
+  uv with the locked Python packages, and pnpm with the locked Node packages
+  (frozen lock files: an unlocked dependency fails the job).
+inputs:
+  python:
+    description: Install uv and the Python packages
+    default: "true"
+  node:
+    description: Install pnpm, Node and the Node packages
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - if: inputs.python == 'true'
+      uses: astral-sh/setup-uv@v6
+    - if: inputs.python == 'true'
+      shell: bash
+      run: uv sync --frozen --all-packages --all-extras
+    - if: inputs.node == 'true'
+      uses: pnpm/action-setup@v4                 # version from package.json "packageManager"
+    - if: inputs.node == 'true'
+      uses: actions/setup-node@v4
+      with: { node-version-file: .nvmrc, cache: pnpm }
+    - if: inputs.node == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile

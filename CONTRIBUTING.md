@@ -52,7 +52,7 @@ The full list, with the seven invariants they protect, is in [CLAUDE.md](CLAUDE.
 
 ## Testing on Windows
 
-CI runs the Windows jobs and builds an unsigned installer (`aios-windows-unsigned`, under the run's
+CI runs the Windows jobs and builds an unsigned installer (`aios-win-x64-unsigned`, under the run's
 Artifacts). Anything that depends on real hardware, the installer or the Windows platform layer is
 also tried on a clean Windows 11 machine or VM before it is merged.
 

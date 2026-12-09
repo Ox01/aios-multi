@@ -70,9 +70,11 @@ def command(settings: Settings) -> tuple[list[str], dict[str, str] | None]:
             raise WriterStartError("writer_missing")
         temp = settings.chats_db.parent.parent / "writer-tmp"
         temp.mkdir(parents=True, exist_ok=True)
-        return [str(exe), "--data-dir", data_dir, *logs], platforms.current().child_env(
-            exe.parent, temp
-        )
+        platform = platforms.current()
+        # The writer reads its signing key from the OS key store, which may need more than the
+        # engines' environment (IPC-40; process-ipc spec section 16).
+        env = platform.child_env(exe.parent, temp) | platform.keystore_env()
+        return [str(exe), "--data-dir", data_dir, *logs], env
     profile = "desktop" if settings.profile is Profile.DESKTOP else "dev"
     return [
         sys.executable,

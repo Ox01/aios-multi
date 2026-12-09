@@ -1,6 +1,7 @@
 """The platform layer: Windows ships, other OSes run dev tools only, and no OS checks leak out."""
 
 import importlib
+import os
 import re
 import sys
 from pathlib import Path
@@ -124,6 +125,15 @@ def test_posix_children_get_a_private_minimal_environment(tmp_path: Path) -> Non
     assert {env["HOME"], env["TMPDIR"], env["XDG_CONFIG_HOME"]} == {str(tmp_path / "tmp")}
     assert not any(k.startswith(("LD_", "DYLD_")) for k in env)  # libraries come from rpath
     assert GenericPlatform.orphan_parent_pid == 1
+
+
+def test_the_key_store_child_keeps_the_real_home_only_on_macos(tmp_path: Path) -> None:
+    """The evidence writer reads its key from the Keychain, which is found through HOME; the
+    engines keep their private HOME (child_env)."""
+    pwd = pytest.importorskip("pwd")
+
+    assert MacOSPlatform().keystore_env() == {"HOME": pwd.getpwuid(os.getuid()).pw_dir}
+    assert GenericPlatform().keystore_env() == {}  # the base: nothing more is needed
 
 
 def test_no_hardware_claims_unified_memory_by_default(tmp_path: Path) -> None:

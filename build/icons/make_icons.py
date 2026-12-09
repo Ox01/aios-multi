@@ -3,7 +3,7 @@
     python build/icons/make_icons.py <path to AIOS-Soft-Square-Brand>
 
 Reads 03-app-icons/aios-app-icon-512.png (the dark A on a white rounded tile) and writes:
-- icon.ico: AIOS.exe, the installer, the uninstaller and shortcuts (electron-builder.yml)
+- icon.ico: AIOS.exe, the installer, the uninstaller and shortcuts (build/platforms/windows/electron-builder.mjs)
 - icon.png: the window icon when AIOS runs from source (apps/desktop/src/main/window.ts)
 """
 

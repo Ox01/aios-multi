@@ -108,7 +108,7 @@ class Settings:
 
 def _engine_root() -> Path:
     """Installed: resources/backend/backend.exe next to resources/llama/{cpu,vulkan}/
-    (electron-builder.yml). From source: the output of build/engines/build.py llama."""
+    (electron-builder.config.mjs). From source: the output of build/engines/build.py llama."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parents[1] / "llama"
     return REPO_ROOT / "build" / "out" / "llama"

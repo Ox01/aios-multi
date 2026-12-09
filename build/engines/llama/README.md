@@ -20,7 +20,7 @@ release with one patch, in two variants:
   digests are of the unsigned files; recompute after signing before committing them for a
   release.
 - **Build:** `pnpm build:llama` (= `uv run python build/engines/build.py llama [cpu] [vulkan]`) into
-  `build/out/llama/<variant>/`, which `electron-builder.yml` and the signing step use. On
+  `build/out/llama/<variant>/`, which `electron-builder.config.mjs` and the signing step use. On
   Windows run it from a VS x64 developer shell with clang, ninja and git; the Vulkan variant
   needs the Vulkan SDK. A local build of both variants takes a while; CI builds them in
   parallel (`llama-windows` job) and `package-windows` uses those builds.

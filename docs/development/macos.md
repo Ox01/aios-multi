@@ -64,13 +64,15 @@ The same three commands as on the other systems, each in its own terminal: `pnpm
 (prints `READY`), `pnpm dev:ui` (http://localhost:5173, simulated data) and `pnpm dev:desktop`
 (the desktop window on its own backend).
 
-Until the macOS platform layer lands, the development fallback keeps its data in
-`~/.local/share/AIOS` and the UI shows the Windows wording. The installed app and the backend's
-desktop profile refuse to start on the fallback; development and test profiles run.
+The backend uses the macOS platform layer (`aios_common/platforms/macos/`): data in
+`~/Library/Application Support/AIOS`, keys in the login Keychain, hardware read with sysctl, and
+Metal as the GPU build. macOS is not shipped yet, so the backend's desktop profile refuses to
+start; development and test profiles run. Electron main and the UI still use the development
+fallback (Windows wording) until their macOS layers land.
 
 ## What is not there yet
 
-- The macOS platform layer: data in `~/Library/Application Support/AIOS`, keys in the Keychain,
-  Apple silicon hardware and unified memory, macOS wording.
+- The Electron and UI macOS layers (how the app bundle starts the backend, macOS wording).
+- A fit rule for unified memory (the graphics processor shares the system memory).
 - Metal builds of the engines.
 - An app bundle and a disk image (unsigned at first; signing and notarisation are ADR 0018, D2).

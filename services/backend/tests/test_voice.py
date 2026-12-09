@@ -202,6 +202,8 @@ def make_manager(
     if model is not None:
         (models / MODEL_FILE).write_bytes(model)
     job = kill_on_close_job()
+    # The manager's logic, the same on every OS: "vulkan" stands for the platform's GPU build.
+    kw.setdefault("gpu_build", "vulkan")
     return VoiceManager(
         root,
         models,

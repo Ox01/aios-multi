@@ -21,6 +21,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import psutil
 import pytest
 from fastapi.testclient import TestClient
 from tests.conftest import LAUNCH_TOKEN, LOOPBACK
@@ -510,9 +511,10 @@ def test_real_server_key_stays_out_of_its_command_line(tmp_path: Path) -> None:
 
     async def body() -> None:
         w = await m.ensure()
-        if sys.platform != "win32":
-            for name in ("cmdline", "environ"):
-                assert w.key.encode() not in Path(f"/proc/{w.process.pid}/{name}").read_bytes()
+        if sys.platform != "win32":  # Linux and macOS
+            proc = psutil.Process(w.process.pid)
+            assert w.key not in " ".join(proc.cmdline())
+            assert w.key not in "\0".join(f"{k}={v}" for k, v in proc.environ().items())
         assert w.key == launcher.derive(launcher.VOICE_PURPOSE)
         await m.shutdown()
 

@@ -136,6 +136,12 @@ jobs:
       target: linux-x64
       variants: '["cpu"]'                        # CI engine tests only; the Vulkan build comes with the Linux port
 
+  engines-macos-arm64:                           # not a required check until macOS ships
+    name: macos-arm64 engines
+    uses: ./.github/workflows/engines.yml
+    with: { target: macos-arm64, one_job: true }   # cpu and metal in one job (macOS runners are scarce); the runner may have no usable GPU
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:macos')   # as macos-checks
+
   package-win-x64:
     name: win-x64 package
     needs: [py-lint, py-unit, ts-lint, ts-unit, e2e, engines-win-x64]

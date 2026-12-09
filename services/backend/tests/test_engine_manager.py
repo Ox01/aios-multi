@@ -465,3 +465,10 @@ def test_the_gpu_build_comes_from_the_platform_layer(tmp_path: Path) -> None:
 
     m, _ = setup(tmp_path, FakeEngines(), gpu_build=None)
     assert m.gpu_build == platforms.current().gpu_build
+
+
+def test_metal_devices_share_the_system_memory() -> None:
+    # macOS (ADR 0018): the chip's graphics use the system memory, so its free memory must not
+    # be counted on top of the computer's.
+    listing = "Available devices:\n  MTL0: Apple M2 Pro (21845 MiB, 21844 MiB free)\n"
+    assert parse_devices(listing) == [Device("MTL0", 21845, 21844, True)]

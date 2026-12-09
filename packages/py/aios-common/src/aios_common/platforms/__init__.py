@@ -10,6 +10,7 @@ from functools import cache
 
 from aios_common.platforms.base import ChildJob, Hardware, Platform, UnsupportedPlatform
 from aios_common.platforms.generic import GenericPlatform
+from aios_common.platforms.posix import PosixPlatform
 from aios_common.platforms.windows import WindowsPlatform
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "GenericPlatform",
     "Hardware",
     "Platform",
+    "PosixPlatform",
     "UnsupportedPlatform",
     "WindowsPlatform",
     "current",

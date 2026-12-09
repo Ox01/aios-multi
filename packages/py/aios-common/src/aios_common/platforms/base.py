@@ -37,6 +37,9 @@ class Hardware:
     gpu_bandwidth_gbs: float | None = None
     # Physical processor cores (``cores`` counts logical processors); 0 if unknown.
     physical_cores: int = 0
+    # True when the graphics processor and the processor share one memory (Apple silicon): the
+    # model's memory then comes out of ``usable_ram_bytes``, there is no separate card memory.
+    unified_memory: bool = False
 
 
 def physical_cores() -> int:
@@ -81,6 +84,12 @@ class Platform(ABC):
     def operator_dir(self) -> Path:
         """Machine-wide folder for settings an operator sets for every user of this computer
         (the Company AI server, G-06). Never holds a secret: keys stay in the OS key store."""
+
+    def installed_models_dir(self, executable: Path) -> Path:
+        """Where the installed app keeps downloaded models; ``executable`` is the installed
+        backend program. Default: the per-user data folder (an app bundle or a system install
+        folder cannot be written to)."""
+        return self.data_dir() / "models"
 
     @abstractmethod
     def hardware(self, disk: Path) -> Hardware:

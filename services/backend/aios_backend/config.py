@@ -123,12 +123,10 @@ def _voice_root() -> Path:
 
 
 def _models_dir() -> Path:
-    """Installed: ``<install folder>/models``, next to the program on the drive the user chose
-    in the installer (backend.exe is ``<install folder>/resources/backend/backend.exe``). The
-    installer keeps this folder on update (build/platforms/windows/installer/installer.nsh). From source: the
-    per-user data folder."""
+    """Installed: where the platform keeps the installed app's models (Windows: next to the
+    program, in the install folder the user chose). From source: the per-user data folder."""
     if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parents[2] / "models"
+        return platforms.current().installed_models_dir(Path(sys.executable))
     return paths.models_dir()
 
 

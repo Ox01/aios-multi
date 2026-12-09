@@ -68,13 +68,28 @@ The next platform is macOS on Apple Silicon, then Linux.
 
 | # | Decision | Until then | Gate |
 | --- | --- | --- | --- |
-| D1 | IPC-50 on macOS and Linux: children die with a hard-killed backend (Windows uses a Job Object) | Graceful stop works; orphans are ended at the next start (IPC-52); the spec marks it pending | `shipped` on macOS or Linux |
-| D2 | Apple Developer ID signing and notarisation | Unsigned internal builds; no auto-update on macOS | Any macOS build outside the team |
-| D3 | Linux package formats (AppImage, deb, rpm) | CI publishes an unpacked folder and a `tar.gz` | Linux packaging |
-| D4 | AC-22 (remove data on uninstall) and the offline model package next to the installer, on DMG and Linux | Not offered there; documented gap | `shipped` on macOS or Linux; spec owner |
-| D5 | Linux without a Secret Service | Refuse to start, with a clear screen (FR-30) | Linux security review |
-| D6 | SQLCipher on macOS: wheel or built from source | Settled by a spike; aim for the same SQLCipher version on every target | macOS development set-up |
-| D7 | Minimum macOS version | electron-builder default | macOS packaging |
+| D1 | IPC-50 on macOS and Linux: children die with a hard-killed backend (Windows uses a Job Object) | **Postponed (2026-12-08).** Graceful stop works; orphans are ended at the next start (IPC-52); the spec marks it pending | `shipped` on macOS or Linux |
+| D2 | Apple Developer ID signing and notarisation | **No signing for now (2026-12-08):** macOS builds are unsigned test builds while AIOS is developed; no auto-update on macOS | Any macOS build outside the team |
+| D3 | Linux package formats (AppImage, deb, rpm) | **Owned by the Linux port** (a separate piece of work, to be merged later). Until then CI publishes an unpacked folder and a `tar.gz` | Linux packaging |
+| D4 | AC-22 (remove data on uninstall) and the offline model package next to the installer, on DMG and Linux | **Postponed (2026-12-08).** Not offered there; documented gap | `shipped` on macOS or Linux; spec owner |
+| D5 | Linux without a Secret Service | **Owned by the Linux port.** Until then: refuse to start (FR-30) | Linux security review |
+| D6 | SQLCipher on macOS: wheel or built from source | **Resolved 2026-12-08:** the same `sqlcipher3` 0.6.4 wheel (SQLCipher 4.19.0 community) on every target; ADR 0015 amended | macOS development set-up |
+| D7 | Minimum macOS version | **Resolved 2026-12-08: macOS 15 (Sequoia) on Apple silicon**, below | macOS packaging |
+
+**D7, minimum macOS version: macOS 15 (Sequoia), Apple silicon only.**
+- Hardware does not set the floor. Every Apple silicon Mac (M1, 2020, and later) can install current
+  macOS for free, and how well AIOS runs depends on the chip and its memory, which the model fit
+  rule already judges (8 GB minimum, unified memory). The same Mac runs AIOS no better on 13 than
+  on 15.
+- Security does. Apple patches roughly the current macOS and the two before it: in December 2026
+  that is 27, 26 and 15; Sonoma (14) is at or past the end of its security updates. An app that
+  keeps its database key in the Keychain should not start on an unpatched OS.
+- Reach: about 84% of observed Macs already run 15 or 26 (Homebrew analytics, September 2026:
+  Tahoe 61%, Sequoia 22%, Sonoma 8%, Ventura 2%); the rest can upgrade.
+- Effort: CI tests exactly the minimum (`macos-15` runner), and the engines target it
+  (`CMAKE_OSX_DEPLOYMENT_TARGET`). Electron 33 needs macOS 11 and llama.cpp's Metal backend 13.3,
+  so 15 is above both.
+- Revisit about once a year, when Apple stops patching the oldest supported version.
 
 **Consequences.**
 - Adding an OS means one file per platform layer, one entry in `targets.json` and one folder in

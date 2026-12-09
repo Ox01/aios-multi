@@ -53,6 +53,10 @@ jobs:
           pattern: ${{ inputs.target }}-whisper-*
           path: build/out/whisper
           merge-multiple: true
+      - if: inputs.package && runner.os != 'Windows'
+        shell: bash
+        # Artefacts do not keep file modes: make the downloaded engines runnable again.
+        run: chmod +x build/out/llama/*/llama-server build/out/whisper/*/whisper-server
       - run: uv run pyinstaller build/backend/backend.spec --distpath build/out --workpath build/out/work --noconfirm
       - run: uv run pyinstaller build/backend/evidence-writer.spec --distpath build/out --workpath build/out/work-writer --noconfirm
       - run: uv run python tools/smoke_backend.py --target ${{ inputs.target }}

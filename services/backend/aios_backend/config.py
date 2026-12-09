@@ -122,6 +122,18 @@ def _voice_root() -> Path:
     return REPO_ROOT / "build" / "out" / "whisper"
 
 
+# Packaged into a test build of a target that does not ship yet (build/platforms/test-build.txt).
+TEST_BUILD_MARKER = "test-build.txt"
+
+
+def _test_build() -> bool:
+    """The installed app is a test build: the marker sits in its resources folder, next to
+    ``backend/`` (backend is ``<resources>/backend/backend[.exe]``). Never true from source."""
+    if not getattr(sys, "frozen", False):
+        return False
+    return (Path(sys.executable).resolve().parents[1] / TEST_BUILD_MARKER).is_file()
+
+
 def _models_dir() -> Path:
     """Installed: where the platform keeps the installed app's models (Windows: next to the
     program, in the install folder the user chose). From source: the per-user data folder."""
@@ -217,7 +229,8 @@ def load(profile: Profile | str | None = None) -> Settings:
     chosen = Profile(profile or os.environ.get(PROFILE_ENV) or Profile.DEV)
 
     if chosen is Profile.DESKTOP:
-        platforms.require_shipped()  # Windows only, until another OS is ported
+        # Shipped OSes only; a test build of a port may also start (ADR 0018).
+        platforms.require_shipped(test_build=_test_build())
         paths.ensure_dirs()
         return with_company(
             Settings(

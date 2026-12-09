@@ -54,3 +54,28 @@ describe("packaging configuration", () => {
     await expect(configFor(missing[0])).rejects.toThrow(/no packaging configuration/);
   });
 });
+
+describe("macOS packaging (unsigned test build)", () => {
+  it("makes an arm64 disk image and zip, unsigned, with the microphone reason and the verifier", async () => {
+    const config = (await configFor("macos-arm64")) as Record<string, any>;
+    expect(config.mac.target).toEqual([
+      { target: "dmg", arch: ["arm64"] },
+      { target: "zip", arch: ["arm64"] },
+    ]);
+    expect(config.mac.identity).toBeNull();
+    expect(config.mac.minimumSystemVersion).toBe("15.0"); // ADR 0018, D7
+    expect(config.mac.extendInfo.NSMicrophoneUsageDescription).toMatch(/dictate/);
+    const to = config.extraResources.map((r: Resource) => r.to);
+    expect(to).toEqual(
+      expect.arrayContaining(["verifier/aios-verify.sh", "llama/metal", "whisper/metal", "test-build.txt"]),
+    );
+    expect(to).not.toContain("llama/vulkan");
+    for (const file of [config.mac.icon, config.mac.entitlements])
+      expect(existsSync(path.join(DESKTOP, file)), file).toBe(true);
+  });
+
+  it("marks only a target that does not ship as a test build", async () => {
+    const windows = await configFor("win-x64");
+    expect(windows.extraResources.map((r) => r.to)).not.toContain("test-build.txt");
+  });
+});

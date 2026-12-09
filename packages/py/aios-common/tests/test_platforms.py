@@ -210,3 +210,9 @@ def test_macos_hardware_of_an_unknown_chip(tmp_path: Path) -> None:
 def test_this_mac_is_read_with_sysctl(tmp_path: Path) -> None:
     hw = MacOSPlatform().hardware(tmp_path)
     assert hw.ram_gb > 0 and hw.cpu and hw.os.startswith("macOS")
+
+
+def test_a_test_build_may_start_on_an_os_that_does_not_ship() -> None:
+    with pytest.raises(UnsupportedPlatform):
+        platforms.require_shipped(MacOSPlatform())
+    assert platforms.require_shipped(MacOSPlatform(), test_build=True).id == "macos"

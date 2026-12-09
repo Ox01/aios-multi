@@ -148,6 +148,13 @@ jobs:
     uses: ./.github/workflows/package.yml
     with: { target: win-x64 }
 
+  package-macos-arm64:                           # unsigned test build (ADR 0018, D2); not a required check
+    name: macos-arm64 package
+    needs: [py-unit, engines-macos-arm64]          # not macos-checks: it runs alongside, so the DMG waits for one macOS runner fewer
+    uses: ./.github/workflows/package.yml
+    with: { target: macos-arm64 }
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:macos')   # as macos-checks
+
   package-linux-x64:
     name: linux-x64 package
     needs: [py-unit]

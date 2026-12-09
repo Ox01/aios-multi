@@ -1,8 +1,11 @@
 # Developing on Linux
 
 Linux is a build target (`linux-x64` in `build/targets.json`) that does not ship yet. Development
-and every test run here (CI runs on Ubuntu); the desktop app runs on the development fallback
-platform, and there is no installer yet. The backend, the test suites and the CPU engine builds
+and every test run here (CI runs on Ubuntu). The platform layers for Linux exist
+(`aios_common/platforms/linux/`, `apps/desktop/src/main/platform/linux.ts`,
+`apps/ui/src/lib/platform/linux.ts`): keys in the desktop's Secret Service (GNOME Keyring or
+KWallet; without one, the key store is refused, ADR 0018 D5), Vulkan as the GPU build, and the
+Linux wording. There is no installer yet. The backend, the test suites and the CPU engine builds
 were checked on Ubuntu 24.04, x86-64.
 
 Commands that are the same on every OS are in the [README](../../README.md#everyday-commands).
@@ -65,7 +68,7 @@ Three terminals, all in the repository folder: the same commands as on Windows.
 The UI in the browser shows another OS's wording with `?platform=<id>` (once that OS has its own
 wording in `apps/ui/src/lib/platform/`).
 
-Where the development fallback keeps things:
+Where the Linux layer keeps things:
 
 | What | Where |
 | --- | --- |
@@ -73,8 +76,8 @@ Where the development fallback keeps things:
 | Operator settings | `$XDG_CONFIG_HOME/AIOS`, normally `~/.config/AIOS` |
 | Dev database (`pnpm dev:backend`) | `services/backend/.dev/chats.db` (fixed dev key, throw-away data) |
 
-The installed app refuses to start on the fallback ("This version of AIOS runs on Windows only"),
-and so does the backend's desktop profile. Development and test profiles run.
+Linux is not shipped yet, so an installed app (other than a test build) and the backend's desktop
+profile refuse to start. Development and test profiles run.
 
 ## 4. Engines and the backend program
 

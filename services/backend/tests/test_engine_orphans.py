@@ -31,8 +31,11 @@ class FakeProc:
 
 
 class FakeParent:
-    def __init__(self, pid: int) -> None:
-        self.pid = pid
+    def __init__(self, pid: int, name: str = "backend") -> None:
+        self.pid, self._name = pid, name
+
+    def name(self) -> str:
+        return self._name
 
 
 def test_only_engines_from_this_installation_without_a_parent_are_orphans(tmp_path: Path) -> None:
@@ -97,3 +100,15 @@ def test_ac_09_real_orphan_left_by_a_crash_is_killed(tmp_path: Path) -> None:
     finally:
         if orphan.is_running():
             orphan.kill()
+
+
+def test_linux_orphan_adopted_by_the_session_manager(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # systemd --user adopts the orphans of a desktop session instead of init (ADR 0018).
+    from aios_common import platforms
+
+    monkeypatch.setattr(platforms, "current", platforms.LinuxPlatform)
+    engine = tmp_path / "llama" / "cpu" / EXE
+    assert is_orphan(FakeProc(engine, FakeParent(2817, "systemd")), tmp_path / "llama")  # type: ignore[arg-type]
+    assert not is_orphan(FakeProc(engine, FakeParent(2817, "backend")), tmp_path / "llama")  # type: ignore[arg-type]

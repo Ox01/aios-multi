@@ -3,14 +3,19 @@
  * `currentPlatform()`; a desktop test fails if `process.platform` is read anywhere else.
  */
 import { generic } from "./generic.js";
+import { linux } from "./linux.js";
 import { macos } from "./macos.js";
 import type { DesktopPlatform } from "./types.js";
 import { windows } from "./windows.js";
 
 export type { BackendCommand, BackendLocation, DesktopPlatform } from "./types.js";
 
-/** process.platform -> implementation. Add "linux" here when that port exists. */
-const BY_NODE_PLATFORM: Partial<Record<NodeJS.Platform, DesktopPlatform>> = { win32: windows, darwin: macos };
+/** process.platform -> implementation. Any other OS gets the development fallback. */
+const BY_NODE_PLATFORM: Partial<Record<NodeJS.Platform, DesktopPlatform>> = {
+  win32: windows,
+  darwin: macos,
+  linux,
+};
 
 export function platformFor(nodePlatform: NodeJS.Platform): DesktopPlatform {
   return BY_NODE_PLATFORM[nodePlatform] ?? generic;

@@ -11,6 +11,7 @@ import pytest
 from aios_common import keystore, platforms
 from aios_common.platforms import (
     GenericPlatform,
+    LinuxPlatform,
     MacOSPlatform,
     PosixPlatform,
     UnsupportedPlatform,
@@ -36,13 +37,16 @@ def test_only_windows_ships() -> None:
     assert WindowsPlatform.shipped is True
     assert GenericPlatform.shipped is False
     assert MacOSPlatform.shipped is False  # being ported (ADR 0018)
+    assert LinuxPlatform.shipped is False
     assert platforms.require_shipped(WindowsPlatform()).id == "windows"
     with pytest.raises(UnsupportedPlatform):
         platforms.require_shipped(GenericPlatform())
 
 
 def test_current_platform_matches_this_machine() -> None:
-    expected = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "generic")
+    expected = {"win32": "windows", "darwin": "macos", "linux": "linux"}.get(
+        sys.platform, "generic"
+    )
     assert platforms.current().id == expected
 
 
@@ -216,3 +220,45 @@ def test_a_test_build_may_start_on_an_os_that_does_not_ship() -> None:
     with pytest.raises(UnsupportedPlatform):
         platforms.require_shipped(MacOSPlatform())
     assert platforms.require_shipped(MacOSPlatform(), test_build=True).id == "macos"
+
+
+def test_linux_folders_keystore_and_gpu_build(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    linux = LinuxPlatform()
+    assert linux.data_dir() == tmp_path / "AIOS"
+    assert linux.operator_dir() == Path("/etc/aios")
+    assert linux.keyring_backend == "keyring.backends.SecretService.Keyring"
+    assert (linux.gpu_build, linux.orphan_parent_pid, linux.orphan_parent_names) == (
+        "vulkan",
+        1,
+        ("systemd",),
+    )
+
+
+def test_linux_hardware_from_proc_and_sys(tmp_path: Path) -> None:
+    from aios_common.platforms.linux.hardware import hardware
+
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    (proc / "cpuinfo").write_text("processor\t: 0\nmodel name\t: AMD Ryzen 7 7840U\n")
+    (proc / "meminfo").write_text("MemTotal:       32617036 kB\nMemFree: 1 kB\n")
+    drm = tmp_path / "drm"
+    for card, vendor, vram in (("card0", "0x1002", str(8 * GIB)), ("card1", "0x8086", None)):
+        dev = drm / card / "device"
+        dev.mkdir(parents=True)
+        (dev / "vendor").write_text(vendor + "\n")
+        (dev / "driver").mkdir()
+        if vram:
+            (dev / "mem_info_vram_total").write_text(vram)
+    (drm / "card0-HDMI-A-1").mkdir()  # a connector, not a card
+    hw = hardware(tmp_path / "disk", proc=proc, drm=drm, dmi=tmp_path / "no-dmi")
+    assert (hw.cpu, hw.ram_gb, hw.gpu_name, hw.vram_gb, hw.gpu_driver_ok) == (
+        "AMD Ryzen 7 7840U",
+        31,
+        "AMD graphics",
+        8,
+        True,
+    )
+    assert hw.memory_label is None and hw.unified_memory is False  # no root: no SMBIOS

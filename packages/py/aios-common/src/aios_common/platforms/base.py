@@ -72,6 +72,9 @@ class Platform(ABC):
     exe_suffix: str = ""
     #: PID an orphaned child is re-parented to (POSIX: init). None: its parent shows as gone.
     orphan_parent_pid: int | None = 1
+    #: Names of processes that adopt orphans besides that PID (Linux: the systemd user manager,
+    #: a "subreaper"). A child of one of them has lost its own parent.
+    orphan_parent_names: tuple[str, ...] = ()
     #: The engine build that runs on the graphics card here: "vulkan", or "metal" on macOS.
     #: The CPU build ("cpu") exists everywhere. Same names as build/targets.json.
     gpu_build: str = "vulkan"

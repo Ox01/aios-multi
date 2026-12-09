@@ -74,3 +74,22 @@ describe("macOS platform layer (ADR 0018, not shipped)", () => {
     expect(platformFor("win32").applicationMenu()).toBeNull(); // Windows keeps its menu as before
   });
 });
+
+describe("Linux platform layer (ADR 0018, not shipped)", () => {
+  it("passes the backend only its home, data, temp and session-bus variables", async () => {
+    const { platformFor } = await import("../../src/main/platform/index.js");
+    const linux = platformFor("linux");
+    expect(linux).toMatchObject({ id: "linux", shipped: false, autoUpdate: false });
+    vi.stubEnv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus");
+    vi.stubEnv("SECRET_TOKEN_OF_SOMETHING_ELSE", "x");
+    try {
+      const cmd = linux.backendCommand({ packaged: true, resourcesPath: "R", repoRoot: "X" });
+      expect(cmd.cmd).toBe(path.join("R", "backend", "backend"));
+      expect(Object.keys(cmd.env)).toContain("DBUS_SESSION_BUS_ADDRESS");
+      expect(Object.keys(cmd.env)).not.toContain("SECRET_TOKEN_OF_SOMETHING_ELSE");
+      expect(cmd.detached).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

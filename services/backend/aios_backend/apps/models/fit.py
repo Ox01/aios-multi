@@ -81,7 +81,7 @@ class Measured:
 
     entry_id: str
     tokens_per_second: float
-    build: str  # cpu | vulkan
+    build: str  # cpu | vulkan | metal
     prompt_tokens_per_second: float | None = None  # reading the prompt; None if not measured
 
 
@@ -200,7 +200,7 @@ def estimate(
         return found
     tested = next((x for x in found if x.entry.id == measured.entry_id), None)
     reads = measured.prompt_tokens_per_second
-    if tested is not None and tested.runs_on == "card" and measured.build == "vulkan":
+    if tested is not None and tested.runs_on == "card" and measured.build != "cpu":
         speeds = replace(speeds, card=measured.tokens_per_second * tested.card_bytes)
         if reads:
             speeds = replace(speeds, card_read=reads * tested.card_bytes)

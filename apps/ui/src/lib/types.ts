@@ -12,7 +12,7 @@ export type ProviderType = 'local' | 'company' | 'resource'
 export type MessageRole = 'user' | 'assistant'
 export type MessageStatus = 'complete' | 'partial' | 'error' | 'stopped' | 'streaming'
 export type ModelTier = 'small' | 'medium' | 'large'
-export type EngineBuild = 'cpu' | 'vulkan'
+export type EngineBuild = 'cpu' | 'vulkan' | 'metal'
 
 /** A set of projects the menu switches between. Nothing in one workspace shows in another. */
 export interface Workspace {

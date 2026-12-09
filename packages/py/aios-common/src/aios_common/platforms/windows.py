@@ -44,6 +44,7 @@ class WindowsPlatform(Platform):
     keyring_backend = "keyring.backends.Windows.WinVaultKeyring"
     exe_suffix = ".exe"
     orphan_parent_pid = None  # Windows does not re-parent: an orphan's parent is gone
+    gpu_build = "vulkan"
 
     def data_dir(self) -> Path:
         base = os.environ.get("LOCALAPPDATA")

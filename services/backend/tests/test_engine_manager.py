@@ -19,6 +19,7 @@ from aios_backend.components import Components, ComponentState
 from aios_backend.engine import Engine, EngineBusy, EngineError, EngineManager, NoModel
 from aios_backend.engine.job import ChildJob
 from aios_backend.engine.launcher import EXE, Device, parse_device_list, parse_devices
+from aios_backend.engine.manager import Build
 
 
 class FakeEngines:
@@ -440,3 +441,25 @@ def test_free_graphics_memory_is_read_only_when_it_means_something(tmp_path: Pat
 
     run(fakes, m, body)
     assert seen == [[card], None, []]
+
+
+def test_metal_is_the_gpu_build_where_the_platform_names_it(tmp_path: Path) -> None:
+    # macOS (ADR 0018): the GPU build is metal/, not vulkan/; everything else is the same.
+    fakes = FakeEngines(gpus=["MTL0"], fail={"metal"})
+    m, c = setup(tmp_path, fakes, gpu_build=Build.METAL)
+    (tmp_path / "llama" / "metal").mkdir()
+    (tmp_path / "llama" / "metal" / EXE).write_bytes(b"")
+
+    async def body() -> None:
+        await m.ensure()
+        assert fakes.started == ["metal", "cpu"]  # the Metal build failed to start
+        assert c.engine_build == "cpu" and c.engine_cpu_fallback
+
+    run(fakes, m, body)
+
+
+def test_the_gpu_build_comes_from_the_platform_layer(tmp_path: Path) -> None:
+    from aios_common import platforms
+
+    m, _ = setup(tmp_path, FakeEngines())
+    assert m.gpu_build == platforms.current().gpu_build

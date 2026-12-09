@@ -10,12 +10,16 @@ import { z } from "zod";
 /* ------------------------------------------------------------------ system */
 const ComponentState = z.enum(["not_started", "starting", "ok", "degraded", "failed"]);
 
+/** Engine builds (build/targets.json): CPU everywhere; the GPU build is Vulkan, or Metal on macOS. */
+export const EngineBuild = z.enum(["cpu", "vulkan", "metal"]);
+export type EngineBuild = z.infer<typeof EngineBuild>;
+
 export const Health = z.object({
   backend: z.string(),
   database: z.enum(["ok", "locked", "error"]),
   engine: ComponentState,
   /** Build of the starting or running engine. */
-  engine_build: z.enum(["cpu", "vulkan"]).nullable(),
+  engine_build: EngineBuild.nullable(),
   /** Model file of the starting or running engine. */
   engine_model: z.string().nullable(),
   /** The GPU build failed this session; the engine runs on the CPU build (tell the user). */
@@ -34,7 +38,7 @@ export const SystemStatus = z.object({
   version: z.string(),
   engine: z.object({
     state: z.string(),
-    build: z.enum(["cpu", "vulkan"]).nullable(),
+    build: EngineBuild.nullable(),
     loaded_model_id: z.string().nullable(),
   }),
   writer: z.object({
@@ -815,7 +819,7 @@ export const Hardware = z.object({
   benchmark: z
     .object({
       model_id: z.string(),
-      engine: z.enum(["cpu", "vulkan"]),
+      engine: EngineBuild,
       tokens_per_second: z.number(),
       time_to_first_token_ms: z.number().int(),
       run_at: z.string(),
@@ -828,7 +832,7 @@ export type Hardware = z.infer<typeof Hardware>;
 export const EngineStatus = z.object({
   state: z.enum(["not_built", "no_model", "not_started", "loading", "ready", "generating", "idle_unloaded", "failed"]),
   installed: z.number().int(),
-  build: z.enum(["cpu", "vulkan"]).nullable().optional(),
+  build: EngineBuild.nullable().optional(),
   loaded_model_id: z.string().nullable().optional(),
 });
 export type EngineStatus = z.infer<typeof EngineStatus>;
@@ -836,7 +840,7 @@ export type EngineStatus = z.infer<typeof EngineStatus>;
 /** One benchmark run (POST /system/benchmark): a short answer from the local engine. */
 export const BenchmarkRun = z.object({
   model_id: z.string(),
-  engine: z.enum(["cpu", "vulkan"]),
+  engine: EngineBuild,
   tokens_per_second: z.number(),
   time_to_first_token_ms: z.number().int(),
   run_at: z.string(),
@@ -870,7 +874,7 @@ export type VoiceModel = z.infer<typeof VoiceModel>;
 
 export const VoiceStatus = z.object({
   state: z.enum(["not_built", "no_model", "not_started", "starting", "ready", "failed"]),
-  build: z.enum(["cpu", "vulkan"]).nullable(),
+  build: EngineBuild.nullable(),
   model: VoiceModel,
 });
 export type VoiceStatus = z.infer<typeof VoiceStatus>;

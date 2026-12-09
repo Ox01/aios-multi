@@ -69,6 +69,9 @@ class Platform(ABC):
     exe_suffix: str = ""
     #: PID an orphaned child is re-parented to (POSIX: init). None: its parent shows as gone.
     orphan_parent_pid: int | None = 1
+    #: The engine build that runs on the graphics card here: "vulkan", or "metal" on macOS.
+    #: The CPU build ("cpu") exists everywhere. Same names as build/targets.json.
+    gpu_build: str = "vulkan"
 
     @abstractmethod
     def data_dir(self) -> Path:

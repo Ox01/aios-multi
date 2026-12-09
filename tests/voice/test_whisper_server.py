@@ -8,7 +8,7 @@ Skipped unless three environment variables are set (CI voice engine jobs set the
     AIOS_WHISPER_SAMPLE  a 16 kHz mono WAV of speech (CI: samples/jfk.wav from the pinned source)
 
 Same launch as the engine (tests/engine/test_engine.py): key over stdin, loopback, minimal
-environment. See build/whisper/README.md.
+environment. See build/engines/whisper/README.md.
 """
 
 from __future__ import annotations

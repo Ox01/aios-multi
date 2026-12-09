@@ -1,5 +1,5 @@
 {
-  "_readme": "ADR 0016: whisper-server is built from this pinned source with the patches below (build/whisper/build.py). Changing the pin or a patch is a reviewed change (CODEOWNERS): update release, commit and the patch digests together, then re-run the voice engine tests. See build/whisper/README.md.",
+  "_readme": "ADR 0016: whisper-server is built from this pinned source with the patches below (build/engines/build.py whisper). Changing the pin or a patch is a reviewed change (CODEOWNERS): update release, commit and the patch digests together, then re-run the voice engine tests. See build/engines/whisper/README.md.",
   "whisper_cpp_release": "v1.9.5",
   "commit": "d1be6fde11ac6e0407606b4e42fe72d34add8037",
   "repo": "https://github.com/ggml-org/whisper.cpp",

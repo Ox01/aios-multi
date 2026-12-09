@@ -133,7 +133,7 @@ Implemented once in `aios_common.asgi_auth.LoopbackTokenMiddleware`, before rout
   free loopback port it chose and with `derive(T, engine)` as its API key. The key is written
   as **one line** (the 64 hex characters, then LF) to llama-server's stdin, which is then
   closed; llama-server reads it with the AIOS patch flag `--api-key-stdin`
-  (`build/llama/patches/0001-api-key-stdin.patch`, D-03). `--api-key`, `--api-key-file`,
+  (`build/engines/llama/patches/0001-api-key-stdin.patch`, D-03). `--api-key`, `--api-key-file`,
   `LLAMA_API_KEY` and any key file are forbidden. *(Replaces draft proposal P-1, which put the
   key in an environment variable; llama-server does not even read the variable it named.)*
 - **IPC-31** Start-up flags are exactly
@@ -142,7 +142,7 @@ Implemented once in `aios_common.asgi_auth.LoopbackTokenMiddleware`, before rout
   open files, tools, downloads, tunnels or extra endpoints (`--tools`, `--agent`,
   `--mcp-servers-*`, `--connect`, `--path`, `--media-path`, `--slot-save-path`,
   `--models-dir`, `--props`, `--metrics`, `-hf`) MUST NOT be passed. Reasons:
-  `build/llama/README.md`.
+  `build/engines/llama/README.md`.
 - **IPC-32** The engine's environment is built from scratch, never copied from the backend:
   `SystemRoot`, `PATH` = the engine's own folder + `%SystemRoot%\System32`, and `TEMP`/`TMP` =
   a private folder under the data folder. No `APPDATA`, `PROGRAMDATA` or `LLAMA_*`
@@ -168,14 +168,14 @@ Implemented once in `aios_common.asgi_auth.LoopbackTokenMiddleware`, before rout
 
 - **IPC-35** The backend starts whisper-server only when someone starts speaking, with a free
   loopback port it chose and with `derive(T, voice)` as its API key, written as **one line** to
-  its stdin, which is then closed (`--api-key-stdin`, `build/whisper/patches/`). The patched
+  its stdin, which is then closed (`--api-key-stdin`, `build/engines/whisper/patches/`). The patched
   server refuses to start without it. No key on the command line, in the environment or in a
   file.
 - **IPC-36** Start-up flags are exactly
   `-m <ggml-small-q5_1.bin> --host 127.0.0.1 --port <port> --api-key-stdin -l auto -nt`, plus
   `-t <threads>`. `--convert` (runs ffmpeg through the shell), `--public`, `--tmp-dir`,
   `-pr`/`--print-realtime` (prints the text), `-debug`, `-tr`, `--dtw` and `-oved` MUST NOT be
-  passed. Reasons: `build/whisper/README.md`.
+  passed. Reasons: `build/engines/whisper/README.md`.
 - **IPC-37** Every route of the patched server needs the key, `/health` included: there is no
   public route, so no exception like IPC-34. The patch removes `POST /load` (it loaded any
   model path), the HTML page, static files and CORS headers.

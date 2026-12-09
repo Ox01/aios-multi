@@ -1,0 +1,106 @@
+"""build/engines/build.py: the CMake flags, variants and pins, checked without building.
+
+The Windows flag lists are spelled out in full: they are what the shipped llama-server and
+whisper-server were built with before the two engine scripts were merged (ADR 0018), and a
+change to them changes the shipped binaries.
+"""
+
+import hashlib
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+ENGINES_DIR = ROOT / "build" / "engines"
+SRC = Path("SRC")
+
+
+@pytest.fixture(scope="module")
+def engines() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("aios_engine_build", ENGINES_DIR / "build.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look their module up while being defined
+    spec.loader.exec_module(module)
+    return module
+
+
+WINDOWS_TAIL = [
+    f"-DCMAKE_TOOLCHAIN_FILE={SRC / 'cmake' / 'x64-windows-llvm.cmake'}",
+    "-DGGML_BACKEND_DL=ON",
+    "-DGGML_CPU_ALL_VARIANTS=ON",
+    "-DCMAKE_C_FLAGS=-Wno-error=incompatible-pointer-types",
+    "-DCMAKE_CXX_FLAGS=-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
+]
+LLAMA = [
+    "-DCMAKE_BUILD_TYPE=Release",
+    "-DGGML_NATIVE=OFF",
+    "-DGGML_OPENMP=OFF",
+    "-DLLAMA_BUILD_UI=OFF",
+    "-DLLAMA_USE_PREBUILT_UI=OFF",
+    "-DLLAMA_OPENSSL=OFF",
+    "-DLLAMA_BUILD_TESTS=OFF",
+    "-DLLAMA_BUILD_EXAMPLES=OFF",
+]
+WHISPER = [
+    "-DCMAKE_BUILD_TYPE=Release",
+    "-DGGML_NATIVE=OFF",
+    "-DGGML_OPENMP=OFF",
+    "-DWHISPER_BUILD_TESTS=OFF",
+    "-DWHISPER_BUILD_EXAMPLES=ON",
+    "-DWHISPER_BUILD_SERVER=ON",
+    "-DWHISPER_SDL2=OFF",
+    "-DWHISPER_CURL=OFF",
+    "-DWHISPER_COMMON_FFMPEG=OFF",
+]
+
+
+@pytest.mark.parametrize(
+    ("engine", "target", "variant", "expected"),
+    [
+        ("llama", "win-x64", "cpu", LLAMA + WINDOWS_TAIL),
+        ("llama", "win-x64", "vulkan", [*LLAMA, *WINDOWS_TAIL, "-DGGML_VULKAN=ON"]),
+        ("whisper", "win-x64", "cpu", WHISPER + WINDOWS_TAIL),
+        ("whisper", "win-x64", "vulkan", [*WHISPER, *WINDOWS_TAIL, "-DGGML_VULKAN=ON"]),
+        ("llama", "linux-x64", "cpu", LLAMA),
+        ("whisper", "linux-x64", "cpu", WHISPER),
+    ],
+)
+def test_cmake_flags_are_unchanged(
+    engines: ModuleType, engine: str, target: str, variant: str, expected: list[str]
+) -> None:
+    flags = engines.cmake_flags(
+        engines.ENGINES[engine], engines.targets.by_id(target), SRC, variant
+    )
+    assert flags == expected
+
+
+def test_a_variant_without_build_support_is_refused(engines: ModuleType) -> None:
+    with pytest.raises(SystemExit, match="metal"):
+        engines.cmake_flags(
+            engines.ENGINES["llama"], engines.targets.by_id("macos-arm64"), SRC, "metal"
+        )
+
+
+@pytest.mark.parametrize("name", ["llama", "whisper"])
+def test_each_engine_has_its_pins_patches_and_licence(engines: ModuleType, name: str) -> None:
+    engine = engines.ENGINES[name]
+    manifest = json.loads((ENGINES_DIR / name / "manifest.json").read_text("utf-8"))
+    assert manifest[engine.release_key] and len(manifest["commit"]) == 40
+    for patch in manifest["patches"]:
+        data = (ENGINES_DIR / name / "patches" / patch["name"]).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == patch["sha256"], patch["name"]
+    assert (ROOT / "licenses" / "third-party" / engine.licence).is_file()
+
+
+def test_build_refuses_another_machines_target(
+    engines: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = "win-x64" if sys.platform != "win32" else "linux-x64"
+    monkeypatch.setattr(sys, "argv", ["build.py", "llama", "--target", other])
+    with pytest.raises(SystemExit, match="not here"):
+        engines.main()

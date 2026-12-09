@@ -66,11 +66,11 @@ File paths are built with `pathlib` and `node:path`, never with hard-coded separ
 4. **Build** (targets: [ADR 0018](adr/0018-build-targets.md)):
    - `build/targets.json`: an entry for each architecture (`<os>-<arch>`), with `shipped: false`.
      `uv run python build/targets.py --list` shows them; build tools take `--target <id>`.
-   - `build/llama/manifest.json`: add a `platforms.<os>` entry with pinned zips, digests and the binary name.
+   - `build/engines/llama/manifest.json`: add a `platforms.<os>` entry with pinned zips, digests and the binary name.
    - `build/sqlcipher/pin.json`: the SQLCipher build for each of those targets; `ships: true` and
      its `cipher_version` before the target ships.
    - `tools/release/sbom.py --target <id>`: needs nothing new once the two files above have the target.
-   - `build/pyinstaller/backend.spec`: the binary name.
+   - `build/backend/backend.spec`: the binary name.
    - `apps/desktop/electron-builder.yml`: a `mac:` or `linux:` section.
    - Root `package.json`: a `package:<os>` script.
    - Signing and notarisation for that OS.

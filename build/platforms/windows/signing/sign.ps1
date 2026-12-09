@@ -1,5 +1,5 @@
 # Signs every .exe and .dll under a folder with Azure Artifact Signing (B-04).
-#   powershell -File build/signing/sign.ps1 build/out/backend
+#   powershell -File build/platforms/windows/signing/sign.ps1 build/out/backend
 #
 # No secrets in this file or in the repository. The CI job provides, as MASKED variables:
 #   AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET   (read by the signing dlib itself)

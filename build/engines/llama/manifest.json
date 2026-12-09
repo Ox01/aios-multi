@@ -1,5 +1,5 @@
 {
-  "_readme": "D-03: llama-server is built from this pinned source with the patches below (build/llama/build.py). Changing the pin or a patch is a reviewed change (CODEOWNERS): update release, commit and the patch digests together, then re-run the engine tests. See build/llama/README.md.",
+  "_readme": "D-03: llama-server is built from this pinned source with the patches below (build/engines/build.py llama). Changing the pin or a patch is a reviewed change (CODEOWNERS): update release, commit and the patch digests together, then re-run the engine tests. See build/engines/llama/README.md.",
   "llama_cpp_release": "b12111",
   "commit": "52e53a76df0298d2c316ae7e704eeec03b0bf478",
   "repo": "https://github.com/ggml-org/llama.cpp",

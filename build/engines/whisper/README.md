@@ -1,7 +1,7 @@
 # Voice engine: whisper-server (ADR 0016)
 
 Speech to text runs in whisper.cpp's `whisper-server`, built from a pinned release with one
-patch, in the same two variants as the chat engine (`build/llama/`):
+patch, in the same two variants as the chat engine (`build/engines/llama/`):
 
 | Build output | Build | For |
 |---|---|---|
@@ -18,7 +18,7 @@ patch, in the same two variants as the chat engine (`build/llama/`):
   binary.
 - **Digests:** `build.py` writes `build/out/whisper/manifest-<variant>.json` with the release,
   the commit, the patch digest and the SHA-256 of every shipped file (unsigned, as for llama).
-- **Build:** `pnpm build:whisper` (= `uv run python build/whisper/build.py [cpu] [vulkan]`).
+- **Build:** `pnpm build:whisper` (= `uv run python build/engines/build.py whisper [cpu] [vulkan]`).
   Same toolchain as llama: on Windows a VS x64 developer shell with clang, ninja and git; the
   Vulkan variant needs the Vulkan SDK. The Visual C++ runtime is copied next to the binary: the
   spike showed the ready-made upstream build fails on a clean Windows 11 without it

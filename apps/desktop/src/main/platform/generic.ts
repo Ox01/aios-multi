@@ -1,4 +1,5 @@
 import path from "node:path";
+import { stopProcessGroup } from "./posix.js";
 import type { DesktopPlatform } from "./types.js";
 
 /**
@@ -14,6 +15,7 @@ export const generic: DesktopPlatform = {
       cmd: path.join(repoRoot, ".venv", "bin", "python"),
       args: ["-m", "aios_backend"],
       env: { ...process.env, PYTHONUNBUFFERED: "1" },
+      detached: true,
     };
   },
 
@@ -22,6 +24,6 @@ export const generic: DesktopPlatform = {
   },
 
   stopProcessTree(child) {
-    if (child.exitCode === null) child.kill();
+    stopProcessGroup(child);
   },
 };

@@ -41,14 +41,14 @@ export function withTestBackend(command: BackendCommand, packaged = app.isPackag
  * error (`backend_start_timeout`, `backend_exit_<code>`) is thrown. */
 export async function startBackend(timeoutMs = BACKEND_START_TIMEOUT_MS): Promise<BackendHandle> {
   const token = launchToken();
-  const { cmd, args, env } = withTestBackend(
+  const { cmd, args, env, detached } = withTestBackend(
     currentPlatform().backendCommand({
       packaged: app.isPackaged,
       resourcesPath: process.resourcesPath,
       repoRoot: repoRoot(),
     }),
   );
-  const proc = spawn(cmd, args, { stdio: ["pipe", "pipe", "inherit"], windowsHide: true, env });
+  const proc = spawn(cmd, args, { stdio: ["pipe", "pipe", "inherit"], windowsHide: true, env, detached });
   child = proc;
   const exited = new Promise<number | null>((resolve) => proc.once("exit", (code) => resolve(code)));
   proc.stdin?.end(handshakeFrame(token));

@@ -11,7 +11,7 @@ layers.
 | --- | --- | --- | --- |
 | Python (backend) | `packages/py/aios-common/src/aios_common/platforms/` | `windows/` (`hardware.py`, `job.py`); shared: `posix.py` (macOS and Linux), `nvml.py`, `smbios.py` | Data folder, the key store the app must use, reading the hardware, how the engine is started and tied to the backend (program suffix, minimal environment, kill-on-close job, orphan detection) |
 | Electron main | `apps/desktop/src/main/platform/` | `windows.ts` | How the backend starts (program, environment), stopping its process tree |
-| UI wording | `apps/ui/src/lib/platform.ts` | the `windows` entry | Every OS word the screens show: key store name, folders, disk encryption, installer |
+| UI wording | `apps/ui/src/lib/platform/` | `windows.ts` | Every OS word the screens show: key store name, folders, disk encryption, installer |
 
 All three use the same platform ids: `windows` today; `macos` or `linux` later.
 
@@ -34,7 +34,7 @@ is never shipped:
 | --- | --- |
 | `packages/py/aios-common/tests/test_platforms.py` | `winreg`, `windll`, `sys.platform`, `os.name`, `LOCALAPPDATA` or `XDG_` appear in backend or shared code outside `platforms/`; the Windows key store check is missing |
 | `apps/desktop/tests/unit/platform.test.ts` | `process.platform`, `.exe`, `SystemRoot`, `LOCALAPPDATA` or `taskkill` appear in `src/` outside `src/main/platform/` |
-| `apps/ui/tests/platformWording.test.ts` | Windows wording (Credential Manager, `%LOCALAPPDATA%`, BitLocker, Setup.exe, "Windows user", and so on) appears in `src/` outside `lib/platform.ts` (the browser simulation's sample data is allowed) |
+| `apps/ui/tests/platformWording.test.ts` | Windows wording (Credential Manager, `%LOCALAPPDATA%`, BitLocker, Setup.exe, "Windows user", and so on) and macOS or Linux wording (Keychain, FileVault, GNOME Keyring, ⌘ and so on) or shortcut labels appear in `src/` outside `lib/platform/` (the browser simulation's sample data is allowed) |
 
 ## What is the same on every OS
 
@@ -60,10 +60,10 @@ File paths are built with `pathlib` and `node:path`, never with hard-coded separ
 2. **Electron main:** add `src/main/platform/<os>.ts` implementing `DesktopPlatform`:
    - the packaged backend program and its minimal environment;
    - the dev Python path;
-   - how to stop the process tree.
+   - how to stop the process tree (a POSIX system: spawn `detached` and use `stopProcessGroup` from `posix.ts`).
 
    Register it in `BY_NODE_PLATFORM`.
-3. **UI:** add an entry to `PLATFORM_TEXT` in `apps/ui/src/lib/platform.ts`, and choose it at start-up. Today `platform` is fixed to Windows; take the id from `window.aios` once there are two.
+3. **UI:** add `apps/ui/src/lib/platform/<os>.ts` (the OS's `PlatformText`: wording, folders, shortcuts, verifier command, GPU build) and register it in `PLATFORM_TEXT`. The UI picks it before the first render from `system.platform()`, which Electron main answers from its platform layer; the browser preview takes `?platform=<id>`.
 4. **Build** (targets: [ADR 0018](adr/0018-build-targets.md)):
    - `build/targets.json`: an entry for each architecture (`<os>-<arch>`), with `shipped: false`.
      `uv run python build/targets.py --list` shows them; build tools take `--target <id>`.

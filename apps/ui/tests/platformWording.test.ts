@@ -4,9 +4,16 @@ import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(import.meta.dirname, "../src");
 // Sample data of the browser simulation describes a sample Windows machine; that is fine.
-const ALLOWED = [path.join(SRC, "lib", "platform.ts"), path.join(SRC, "bridge", "sim")];
-const OS_WORDING =
-  /Credential Manager|LOCALAPPDATA|BitLocker|Setup\.exe|["`]Windows|Windows (user|account|sign-in|settings|build)\b/;
+const ALLOWED = [path.join(SRC, "lib", "platform"), path.join(SRC, "bridge", "sim")];
+const OS_WORDING = new RegExp(
+  [
+    /Credential Manager|LOCALAPPDATA|BitLocker|Setup\.exe|["`]Windows|Windows (user|account|sign-in|settings|build)\b/,
+    // macOS and Linux wording, and shortcuts, belong in lib/platform/ too.
+    /Keychain|FileVault|Finder\b|System Settings|Application Support|GNOME Keyring|KWallet|Secret Service|⌘|["'`]Ctrl [A-Z,\\]/,
+  ]
+    .map((r) => r.source)
+    .join("|"),
+);
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -18,7 +25,7 @@ function files(dir: string): string[] {
 
 /** Runs outside src/: the renderer may not import Node modules (eslint), this test must. */
 describe("platform wording", () => {
-  it("keeps OS wording in src/lib/platform.ts", () => {
+  it("keeps OS wording in src/lib/platform/", () => {
     const offenders = files(SRC)
       .filter((f) => !ALLOWED.some((a) => f.startsWith(a)))
       .flatMap((f) =>

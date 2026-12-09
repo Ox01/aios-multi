@@ -71,5 +71,5 @@ TypeScript (eslint, `packages/ts/config`):
   with `--frozen` and fails otherwise.
 - Windows only, behind a platform layer (docs/platforms.md): never check the OS or name Windows
   paths, programs or wording outside `aios_common/platforms/`, `apps/desktop/src/main/platform/`
-  and `apps/ui/src/lib/platform.ts`. Guard tests enforce it.
+  and `apps/ui/src/lib/platform/`. Guard tests enforce it.
 - Security-relevant paths (see `.github/CODEOWNERS`) need the technical reviewer.

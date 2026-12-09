@@ -45,9 +45,10 @@ describe("packaging configuration", () => {
 
   it("refuses a target whose OS has no packaging configuration yet", async () => {
     const missing = Object.entries(TARGETS).find(
-      ([id, t]) => !id.startsWith("$") && !id.startsWith("_") && !existsSync(
-        path.join(DESKTOP, `../../build/platforms/${t.platform}/electron-builder.mjs`),
-      ),
+      ([id, t]) =>
+        !id.startsWith("$") &&
+        !id.startsWith("_") &&
+        !existsSync(path.join(DESKTOP, `../../build/platforms/${t.platform}/electron-builder.mjs`)),
     );
     if (!missing) return; // every OS has one
     await expect(configFor(missing[0])).rejects.toThrow(/no packaging configuration/);

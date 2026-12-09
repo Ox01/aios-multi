@@ -458,6 +458,11 @@ function runDownload(entryId: string): void {
 /* ------------------------------------------------------------------ the bridge */
 export const simBridge: AiosBridge = {
   system: {
+    // Browser preview of another OS's wording: ?platform=macos or ?platform=linux.
+    platform: async () => {
+      const asked = new URLSearchParams(window.location.search).get("platform");
+      return asked === "macos" || asked === "linux" ? asked : "windows";
+    },
     health: async () => ({
       backend: "ok",
       database: "ok",

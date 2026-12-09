@@ -40,6 +40,7 @@ import { ZERO_HASH } from "@/lib/hash";
 import { useStore, type LiveFacts } from "@/lib/store";
 import { setCatalogue } from "@/data/catalogue";
 import { useExtras } from "@/lib/extras";
+import { platform } from "@/lib/platform";
 import { bridge, inElectron } from "./index";
 
 export const isLive = inElectron;
@@ -663,7 +664,7 @@ function nextBuild(h: LiveHealth, s: { safeMode: boolean; hardware: Hardware }):
   if (s.safeMode || h.engine_cpu_fallback) return "cpu";
   if (lastBuild) return lastBuild;
   const gpu = s.hardware.gpu;
-  return gpu && gpu.driver_ok && gpu.vram_gb > 0 ? "vulkan" : "cpu";
+  return gpu && gpu.driver_ok && gpu.vram_gb > 0 ? platform.gpuBuild : "cpu";
 }
 
 /** The backend's /health (process manager) as the engine state every screen shows (D-06). */

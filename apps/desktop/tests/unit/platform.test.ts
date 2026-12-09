@@ -44,3 +44,33 @@ describe("platform layer", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("macOS platform layer (ADR 0018, not shipped)", () => {
+  it("starts the bundled backend with only home and temp, in its own process group", async () => {
+    const { platformFor } = await import("../../src/main/platform/index.js");
+    const mac = platformFor("darwin");
+    expect(mac).toMatchObject({ id: "macos", shipped: false, autoUpdate: false });
+    const cmd = mac.backendCommand({ packaged: true, resourcesPath: "R", repoRoot: "X" });
+    expect(cmd.cmd).toBe(path.join("R", "backend", "backend"));
+    expect(Object.keys(cmd.env).sort()).toEqual(["HOME", "TMPDIR"]);
+    expect(cmd.detached).toBe(true);
+  });
+
+  it("keeps Electron's folder out of the AIOS data folder, and logs where the backend does", async () => {
+    const { platformFor } = await import("../../src/main/platform/index.js");
+    const mac = platformFor("darwin");
+    const logs = mac.logsDir(true)!;
+    const data = path.dirname(logs);
+    expect(mac.userDataDir()).toBe(path.join(data, "electron"));
+    expect(mac.userDataDir()).not.toBe(data);
+    expect(mac.logsDir(false)).toBeNull();
+  });
+
+  it("has a menu for copy and paste, and no developer tools in it", async () => {
+    const { platformFor } = await import("../../src/main/platform/index.js");
+    const roles = (platformFor("darwin").applicationMenu() ?? []).map((m) => m.role);
+    expect(roles).toEqual(["appMenu", "editMenu", "windowMenu"]);
+    expect(roles).not.toContain("viewMenu");
+    expect(platformFor("win32").applicationMenu()).toBeNull(); // Windows keeps its menu as before
+  });
+});

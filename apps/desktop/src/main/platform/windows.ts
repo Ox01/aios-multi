@@ -37,4 +37,18 @@ export const windows: DesktopPlatform = {
     const result = spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
     if (result.status !== 0) child.kill();
   },
+
+  userDataDir() {
+    return null; // Electron's default folder is not the AIOS data folder here
+  },
+
+  autoUpdate: true,
+
+  applicationMenu() {
+    return null; // Electron's default menu, as before
+  },
+
+  async askMicrophone() {
+    return true; // the OS asks on its own when the page first records
+  },
 };

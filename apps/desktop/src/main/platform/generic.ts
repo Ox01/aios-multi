@@ -26,4 +26,18 @@ export const generic: DesktopPlatform = {
   stopProcessTree(child) {
     stopProcessGroup(child);
   },
+
+  userDataDir() {
+    return null; // Electron's default folder is not the AIOS data folder here
+  },
+
+  autoUpdate: true,
+
+  applicationMenu() {
+    return null; // Electron's default menu, as before
+  },
+
+  async askMicrophone() {
+    return true; // the OS asks on its own when the page first records
+  },
 };

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from "electron";
+import { app, BrowserWindow, dialog, Menu } from "electron";
 import { startBackend, stopBackend } from "./backend/spawn.js";
 import { registerIpc } from "./ipc/index.js";
 import { currentPlatform } from "./platform/index.js";
@@ -10,6 +10,9 @@ import { disableBackgroundNetworking } from "./chromium.js";
 
 // Before anything else: no Chromium traffic of its own (C-01, AC-21).
 disableBackgroundNetworking(app.commandLine);
+// Electron's own folder, where the OS needs one apart from the AIOS data folder (before ready).
+const userData = currentPlatform().userDataDir();
+if (userData) app.setPath("userData", userData);
 
 // A second launch only wakes the running copy (second-instance below) and exits. app.quit() is
 // not immediate, so it must not reach the start-up below: that would flash "Starting AIOS…"
@@ -39,6 +42,8 @@ app.whenReady().then(async () => {
   if (!primary) return;
   const logs = currentPlatform().logsDir(app.isPackaged);
   if (logs) configureLogFile(logs);
+  const menu = currentPlatform().applicationMenu();
+  if (menu) Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
   // The installed app runs only on an OS AIOS ships for (Windows). Development builds may run
   // elsewhere so the code can be worked on, but they are never shipped.
   if (app.isPackaged && !currentPlatform().shipped) {

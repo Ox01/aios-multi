@@ -1,5 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import type { PlatformId } from "@aios/bridge-contract";
+import type { MenuItemConstructorOptions } from "electron";
 
 /** How main starts the backend: program, arguments and the (minimal) environment it gets. */
 export interface BackendCommand {
@@ -34,4 +35,14 @@ export interface DesktopPlatform {
   logsDir(packaged: boolean): string | null;
   /** Stop the backend and every process it started. */
   stopProcessTree(child: ChildProcess): void;
+  /** Electron's own folder (Chromium caches, local storage), or null for Electron's default.
+   * Must not be the AIOS data folder. */
+  userDataDir(): string | null;
+  /** The installed app can update itself here (a signed update feed exists for this OS). */
+  readonly autoUpdate: boolean;
+  /** The application menu, or null to keep Electron's default one. A menu given here never
+   * offers the developer tools. */
+  applicationMenu(): MenuItemConstructorOptions[] | null;
+  /** Ask the OS for the microphone once the page asked for it (true when allowed). */
+  askMicrophone(): Promise<boolean>;
 }

@@ -1969,6 +1969,11 @@
               }
             ],
             "title": "Recommended Tier"
+          },
+          "unified_memory": {
+            "default": false,
+            "title": "Unified Memory",
+            "type": "boolean"
           }
         },
         "required": [

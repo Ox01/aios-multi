@@ -138,6 +138,8 @@ class HardwareOut(BaseModel):
     checked_at: datetime
     benchmark: BenchmarkOut | None = None  # the latest run on this machine
     memory: str | None = None  # memory type and speed, e.g. "DDR5-5600", if the firmware says
+    # The graphics processor shares the system memory (Apple silicon): no memory of its own.
+    unified_memory: bool = False
     models: list[ModelFit] = []  # every catalogue model on this computer
 
 

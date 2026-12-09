@@ -34,9 +34,12 @@ def card(devices: list[GpuDevice]) -> tuple[int, bool | None]:
 
 def machine(row: HardwareProfile) -> Machine:
     """The saved profile as fit.py's input. Built-in graphics share system memory, so they count
-    as no card. A card the engine's GPU build did not list (no working driver, safe mode) has
-    no free memory recorded, so it counts as no card too."""
-    on_card = 0 if row.card_integrated else row.card_free_bytes or 0
+    as no card, except with unified memory (Apple silicon), where the graphics processor is how
+    the engine runs fast and its free memory is what the OS lets it use of the shared memory. A
+    card the engine's GPU build did not list (no working driver, safe mode) has no free memory
+    recorded, so it counts as no card too."""
+    unified = bool(row.unified_memory)
+    on_card = 0 if row.card_integrated and not unified else row.card_free_bytes or 0
     return Machine(
         ram_gb=row.ram_gb,
         usable_ram_bytes=row.usable_ram_bytes or row.ram_gb * GIB,
@@ -46,4 +49,5 @@ def machine(row: HardwareProfile) -> Machine:
         memory_gbs=row.memory_bandwidth_gbs,
         card_free_bytes=on_card,
         card_gbs=row.gpu_bandwidth_gbs,
+        unified=unified,
     )

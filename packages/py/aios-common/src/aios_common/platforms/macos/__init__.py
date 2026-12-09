@@ -6,6 +6,7 @@ Data in ~/Library/Application Support/AIOS, keys in the login Keychain, hardware
 nothing, and orphans are ended at the next start (IPC-52; IPC-50 on POSIX is ADR 0018, D1).
 """
 
+import os
 from pathlib import Path
 
 from aios_common.platforms.base import Hardware
@@ -29,3 +30,10 @@ class MacOSPlatform(PosixPlatform):
 
     def hardware(self, disk: Path) -> Hardware:
         return hardware(disk)
+
+    def keystore_env(self) -> dict[str, str]:
+        # The Keychain finds the user's login keychain through HOME, so a child that reads its
+        # key there needs the real home folder, not the private one child_env gives it.
+        import pwd  # POSIX only: the module still imports on Windows, for the tests there
+
+        return {"HOME": pwd.getpwuid(os.getuid()).pw_dir}

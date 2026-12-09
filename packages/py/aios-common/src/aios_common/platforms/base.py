@@ -100,6 +100,11 @@ class Platform(ABC):
         """The whole environment for a child program, built from scratch (IPC-32): only what
         the OS needs to run ``bin_dir``'s program, with temp and config in ``temp_dir``."""
 
+    def keystore_env(self) -> dict[str, str]:
+        """What a child program that uses the OS key store needs in its environment on top of
+        ``child_env`` (only the evidence writer does). Base: nothing."""
+        return {}
+
     def kill_on_close_job(self) -> ChildJob:
         """A job whose processes die with this process (IPC-50). Base: none."""
         return ChildJob()

@@ -143,10 +143,17 @@ def _placement(
     share = entry.expert_share_per_token
 
     if m.unified:
+        # One budget: the whole model and its context must fit the system memory. Of it, the
+        # graphics processor may use what the OS allows (``card``); llama-server's --fit puts as
+        # many layers there as fit and runs the rest on the processor, as on a card.
         if entry.size_bytes + fixed > memory:
             return None, "memory", 0.0, 0.0
         if entry.size_bytes + fixed <= card:
             return "card", None, dense + expert_read, 0.0
+        if card > fixed:
+            layers = (card - fixed) / entry.size_bytes
+            active = dense + expert_read
+            return "split", None, layers * active, (1 - layers) * active
         return "processor", None, 0.0, dense + expert_read
     if entry.size_bytes + fixed <= card:
         return "card", None, dense + expert_read, 0.0

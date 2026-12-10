@@ -226,17 +226,29 @@ def test_unified_memory_is_one_budget_never_counted_twice() -> None:
     assert x.runs_on is None and x.problem == "memory"
 
 
-def test_unified_memory_beyond_what_the_graphics_may_use_runs_on_the_processor() -> None:
+def test_unified_memory_beyond_what_the_graphics_may_use_is_split() -> None:
+    """llama-server's --fit puts as many layers on the graphics processor as the OS lets it use
+    and runs the rest on the processor: a split, as on a card, not a model on the processor."""
     e = entry(MEDIUM, context_bytes_per_token=0)
     x = one(apple(32, card_free_bytes=e.size_bytes // 2), e)
+    assert x.runs_on == "split" and x.card_bytes > 0 and x.memory_bytes > 0
+    all_on_cpu = one(apple(32, card_free_bytes=0), e)
+    assert all_on_cpu.runs_on == "processor"
+    assert (x.tokens_per_second or 0) > (all_on_cpu.tokens_per_second or 0)  # the GPU part helps
+
+
+def test_unified_memory_without_room_on_the_graphics_side_runs_on_the_processor() -> None:
+    e = entry(MEDIUM, context_bytes_per_token=0)
+    x = one(apple(32, card_free_bytes=fit.ENGINE_BUFFERS_BYTES // 2), e)
     assert x.runs_on == "processor" and x.card_bytes == 0
 
 
 @pytest.mark.parametrize("ram_gb", [16, 24, 36, 64])
-def test_unified_memory_never_splits_a_model(ram_gb: int) -> None:
+def test_unified_memory_uses_the_graphics_processor_where_a_model_fits(ram_gb: int) -> None:
     found = fit.estimate(apple(ram_gb), catalogue.entries(), None)
-    assert found and all(x.runs_on in ("card", "processor", None) for x in found)
-    assert any(x.runs_on == "card" for x in found)  # Metal is used where a model fits
+    assert found and any(x.runs_on == "card" for x in found)
+    # Never more than the one memory holds, wherever the layers run.
+    assert all(x.entry.size_bytes <= ram_gb * GIB for x in found if x.runs_on is not None)
 
 
 def test_unified_memory_keeps_the_free_memory_of_built_in_graphics() -> None:

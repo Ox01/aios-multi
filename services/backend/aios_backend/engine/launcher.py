@@ -96,7 +96,9 @@ def probe_devices(engine_dir: Path, temp_dir: Path) -> list[Device]:
     if out.returncode != 0:
         return []
     return parse_devices(
-        out.stdout.decode("utf-8", "replace"), out.stderr.decode("utf-8", "replace")
+        out.stdout.decode("utf-8", "replace"),
+        out.stderr.decode("utf-8", "replace"),
+        platforms.current().gpu_shares_memory,
     )
 
 
@@ -109,11 +111,13 @@ _DEVICE = re.compile(r"^\s*(\w+):\s.*\((\d+) MiB, (\d+) MiB free\)\s*$")
 _VULKAN_INFO = re.compile(r"ggml_vulkan: (\d+) = .*\|\s*uma: ([01])\b")
 
 
-def parse_devices(listing: str, log_text: str = "") -> list[Device]:
+def parse_devices(
+    listing: str, log_text: str = "", shares_memory: bool | None = None
+) -> list[Device]:
     """``  Vulkan0: NVIDIA GeForce ... (8192 MiB, 7000 MiB free)`` lines, plus whether each is
     built-in graphics from the Vulkan start-up lines (``ggml_vulkan: 0 = ... | uma: 1 | ...``).
-    A Metal device (``MTL0``, macOS) is the chip's own graphics, which always shares the system
-    memory: its free memory is not on top of the computer's."""
+    ``shares_memory``: what the platform says of every device (``Platform.gpu_shares_memory``);
+    when it is None, the start-up lines decide per device."""
     uma = {
         f"Vulkan{m.group(1)}": m.group(2) == "1"
         for m in map(_VULKAN_INFO.search, (listing + "\n" + log_text).splitlines())
@@ -124,7 +128,7 @@ def parse_devices(listing: str, log_text: str = "") -> list[Device]:
         m = _DEVICE.match(line)
         if m:
             name = m.group(1)
-            integrated = True if name.startswith("MTL") else uma.get(name)
+            integrated = shares_memory if shares_memory is not None else uma.get(name)
             devices.append(Device(name, int(m.group(2)), int(m.group(3)), integrated))
     return devices
 

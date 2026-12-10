@@ -24,7 +24,7 @@ export const generic: DesktopPlatform = {
   },
 
   stopProcessTree(child) {
-    stopProcessGroup(child);
+    return stopProcessGroup(child);
   },
 
   userDataDir() {

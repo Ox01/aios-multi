@@ -47,7 +47,7 @@ app.whenReady().then(async () => {
   const menu = currentPlatform().applicationMenu();
   if (menu) Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
   // The installed app runs only on an OS AIOS ships for (Windows). Development builds may run
-  // elsewhere so the code can be worked on, and so may a test build of a port (ADR 0018), which
+  // elsewhere so the code can be worked on, and so may a test build of a port (ADR 0019), which
   // says so at every start.
   if (app.isPackaged && !currentPlatform().shipped) {
     if (!isTestBuild()) {

@@ -1,6 +1,6 @@
 # Compare two packaged builds (Actions > compare-packages > Run workflow): which files the app
 # installs and which files each engine build ships, e.g. a branch against main before merging a
-# build change (ADR 0018). Inputs: the run id and artefact name of each package (package.yml
+# build change (ADR 0019). Inputs: the run id and artefact name of each package (package.yml
 # uploads them as aios-<target>-unsigned). Fails if a file the earlier build installed is missing.
 name: compare-packages
 

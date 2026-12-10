@@ -44,7 +44,7 @@ AIOS ships for Windows. macOS (Apple silicon) and Linux are being ported from th
 everything OS-specific sits behind one platform layer per language (Python, Electron main, UI
 wording) and one build folder per OS (`build/platforms/<os>/`), and every build tool works per
 build target (`build/targets.json`); see [docs/platforms.md](docs/platforms.md) and
-[ADR 0018](docs/adr/0018-build-targets.md).
+[ADR 0019](docs/adr/0019-build-targets.md).
 
 ## Getting started
 

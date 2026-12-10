@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Hardware } from './types'
 import { gpuBuildName, graphicsMemoryClause, graphicsMemoryWords, onGpuBuild } from './words'
 
-describe('engine build wording (ADR 0018)', () => {
+describe('engine build wording (ADR 0019)', () => {
   it('counts every GPU build as on the graphics card', () => {
     expect(onGpuBuild('vulkan')).toBe(true)
     expect(onGpuBuild('metal')).toBe(true)
@@ -16,7 +16,7 @@ describe('engine build wording (ADR 0018)', () => {
   })
 })
 
-describe('graphics memory wording (ADR 0018)', () => {
+describe('graphics memory wording (ADR 0019)', () => {
   const base: Hardware = { cpu: '', cores: 8, ram_gb: 32, free_disk_gb: 100, os: '', recommended_tier: null }
   const card = { ...base, gpu: { name: 'Radeon', vram_gb: 8, driver_ok: true } }
   const apple = { ...base, gpu: { name: 'Apple M2 Pro graphics', vram_gb: 0, driver_ok: true }, unified_memory: true }

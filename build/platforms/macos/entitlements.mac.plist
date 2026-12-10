@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Hardened-runtime entitlements for the signed macOS app. Prepared, not used yet: builds are
-  unsigned until Developer ID signing and notarisation are set up (ADR 0018, D2).
+  unsigned until Developer ID signing and notarisation are set up (ADR 0019, D2).
   - JIT and unsigned executable memory: Electron's V8 needs them.
   - Audio input: dictation (ADR 0016); the user is still asked (NSMicrophoneUsageDescription).
   Nothing else: no network server, camera, files outside the user's choices, or library injection.

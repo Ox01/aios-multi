@@ -4,7 +4,7 @@ import path from "node:path";
 /** Packaged into a test build of a target that does not ship yet (build/platforms/test-build.txt). */
 export const TEST_BUILD_MARKER = "test-build.txt";
 
-/** The installed app is a test build of a port (ADR 0018): it may start on an OS that does not
+/** The installed app is a test build of a port (ADR 0019): it may start on an OS that does not
  * ship yet, and says so. A build for a shipped OS never has the marker. */
 export function isTestBuild(resourcesPath: string = process.resourcesPath): boolean {
   return existsSync(path.join(resourcesPath, TEST_BUILD_MARKER));

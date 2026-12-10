@@ -1,4 +1,4 @@
-# CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0018, build/targets.json).
+# CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0019, build/targets.json).
 #   lint + unit tests on Linux AND Windows   (B-02 step one; M-23: never Windows-only Python)
 #   macOS: macos.yml (only with the ci:macos label on a pull request)
 #   per target, engines.yml: llama-server and whisper-server from pinned source + patch, engine
@@ -123,7 +123,7 @@ jobs:
       target: linux-x64
       package: false                             # backend build and smoke test only, until Linux has packaging
 
-  # Packages made on one OS open on another (ADR 0018): each OS makes a backup and a Project
+  # Packages made on one OS open on another (ADR 0019): each OS makes a backup and a Project
   # Package (services/backend/tests/test_cross_os.py), then each opens the others'. macOS joins in
   # macos.yml.
   cross-os-make:

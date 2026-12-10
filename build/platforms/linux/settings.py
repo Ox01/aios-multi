@@ -1,4 +1,4 @@
-"""Linux build settings (ADR 0018): what the shared build tools need to know about Linux.
+"""Linux build settings (ADR 0019): what the shared build tools need to know about Linux.
 
 Loaded by path through ``targets.platform_settings(target)`` (``build/`` is not a package).
 Linux does not ship yet: there is no shipped-backend smoke test for it (tools/smoke_backend.py).

@@ -1,4 +1,4 @@
-"""Per-OS build settings (ADR 0018): the shared build tools never check the OS.
+"""Per-OS build settings (ADR 0019): the shared build tools never check the OS.
 
 Each OS keeps what the build tools need to know about it in build/platforms/<os>/settings.py
 (CLAUDE.md: platform-specific code only in the platform layers and build/platforms/<os>/).

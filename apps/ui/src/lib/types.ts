@@ -9,6 +9,10 @@ export type Classification = 'restricted' | 'internal' | 'public'
 export type ClassificationSource = 'project' | 'import' | 'review'
 /** 'resource': a cloud AI model linked on the Resources page (DeepSeek V4 first). */
 export type ProviderType = 'local' | 'company' | 'resource'
+import type { AnswerKnowledge, Source } from '@aios/bridge-contract'
+
+export type { AnswerKnowledge, Source }
+
 export type MessageRole = 'user' | 'assistant'
 export type MessageStatus = 'complete' | 'partial' | 'error' | 'stopped' | 'streaming'
 export type ModelTier = 'small' | 'medium' | 'large'
@@ -96,6 +100,10 @@ export interface Message {
   continuation_offered?: boolean
   /** This answer continues a partial answer locally; points at the partial message. */
   continued_from?: string
+  /** An answer from My secure knowledge: its kind and how much of the library was searched. */
+  knowledge?: AnswerKnowledge | null
+  /** The passages it was written from (file and place), each with its number. */
+  sources?: Source[]
 }
 
 export interface Summary {
@@ -241,6 +249,11 @@ export type EventType =
   /* Added on 12 November 2026 for knowledge, skills and resources. Proposed; the wire-format owner has to agree them. */
   | 'knowledge_added'
   | 'knowledge_removed'
+  /* Whole-library spec v1.0 (8 December 2026). Proposed, like the ones above. */
+  | 'knowledge_used'
+  | 'knowledge_scope_changed'
+  | 'knowledge_check_started'
+  | 'knowledge_check_ended'
   | 'skill_installed'
   | 'skill_removed'
   | 'resource_linked'
@@ -253,6 +266,10 @@ export type EventType =
   | 'media_deleted'
   /* A recording turned into text on this computer (the Voice notes skill). Proposed, like the ones above. */
   | 'recording_transcribed'
+  /* A skill that keeps findings (Network security): switched on or off, findings deleted. Proposed, like the ones above. */
+  | 'skill_turned_on'
+  | 'skill_turned_off'
+  | 'skill_findings_deleted'
 
 export interface EvidenceEvent {
   seq: number
@@ -313,6 +330,8 @@ export interface Settings {
   default_model_id: string | null
   /** Voice: the languages the person speaks, main first (Whisper codes). Null until chosen. */
   voice_languages: string[] | null
+  /** My secure knowledge used automatically (whole-library spec R12). Missing: on. */
+  knowledge_auto?: boolean
   last_update_check: string | null
   last_catalogue_check: string | null
   update_available: { version: string; size_bytes: number } | null
@@ -433,7 +452,9 @@ export interface SetupProgress {
 /* My secure knowledge, skills and resources (12 November 2026)         */
 /* ------------------------------------------------------------------ */
 
-export type KnowledgeStatus = 'copying' | 'reading' | 'ready' | 'failed'
+export type KnowledgeStatus = 'copying' | 'waiting' | 'reading' | 'ready' | 'failed'
+/** The stage shown beside a file (whole-library spec F10). */
+export type KnowledgeStage = 'waiting' | 'reading' | 'ready' | 'summarised' | 'read_in_full' | 'failed'
 
 /** One document AIOS holds an encrypted copy of. The original file is never moved or changed. */
 export interface KnowledgeDoc {
@@ -449,8 +470,13 @@ export interface KnowledgeDoc {
   origin: string
   added_at: string
   status: KnowledgeStatus
+  stage?: KnowledgeStage
   /** Why it could not be read, in a sentence, when status is "failed". */
   problem?: string
+  /** The original file's date, the document's own date and the version in its name. */
+  file_date?: string
+  doc_date?: string
+  version?: string
   /** The local model reads each document once, part by part, in the background: whether it
    * has read all of it, and how many parts of how many. */
   read_in_full?: boolean
@@ -465,7 +491,7 @@ export interface SkillEntry {
   line: string
   /** A fuller sentence for the detail view. */
   detail: string
-  category: 'Writing' | 'Documents' | 'Numbers' | 'Voice' | 'Languages' | 'Images'
+  category: 'Writing' | 'Documents' | 'Numbers' | 'Voice' | 'Languages' | 'Images' | 'Security'
   publisher: string
   licence: string
   open_source: boolean
@@ -481,6 +507,21 @@ export interface SkillEntry {
   own?: boolean
   /** False: listed, but it cannot be added in this build yet. */
   available?: boolean
+
+  /* The rest apply to a skill that is not used by asking and has a screen of its own (Network security). */
+
+  /** The title of the example box on its card. "Try asking" when missing. */
+  example_label?: string
+  /** Its code ships inside AIOS, so nothing is downloaded when it is added: no size and no download step. */
+  bundled?: boolean
+  /** What it never does. Listed in the review, under "It never". */
+  never?: string[]
+  /** What it keeps and for how long, in one sentence. Shown in the review. */
+  keeps?: string
+  /** Its own screen. The menu shows a line for it while the skill is added. */
+  page?: { to: string; open_label: string }
+  /** What removing it does, in the Remove dialog. */
+  removal?: string
 }
 
 export interface InstalledSkill {
@@ -590,4 +631,103 @@ export interface PriceList {
   /** More than 30 days old and no newer list could be fetched. */
   stale: boolean
   providers: ProviderPrices[]
+}
+
+/* ---------------- Network security: what its screen shows ---------------- */
+/*
+ * The backend sends codes and data (@aios/bridge-contract NetworkState); features/network-security/view.ts
+ * words them into these shapes, so every sentence the screen shows is written in one place.
+ */
+
+/** A value that could not be read. Never a blank, never a guess. */
+export type Checked<T> = T | null
+
+export type NetworkPlace = 'internet' | 'local_network'
+
+export interface NetworkAddress {
+  address: string
+  port: number
+  place: NetworkPlace
+}
+
+/** One line of "What AIOS saw". */
+interface SeenProgram {
+  /** The line's id; a finding points at it in `rows`. */
+  id: string
+  /** What a person would call it: the service it runs, or the program. */
+  name: string
+  /** The program's file. */
+  file: string
+  /** Who published it, in words: a name, "No publisher named", or "Could not check". */
+  publisher: string
+  /** Its folder, or "Could not check". */
+  folder: string
+  /** Null: 14 days ago or more (nothing older is kept). */
+  first_seen: string | null
+  last_seen: string
+}
+
+export interface ConnectedProgram extends SeenProgram {
+  addresses: NetworkAddress[]
+  /** Addresses beyond those listed. */
+  more: number
+}
+
+export interface ListeningProgram extends SeenProgram {
+  port: number
+  scope: 'this_computer' | 'network'
+}
+
+export interface FirewallProfile {
+  network: 'domain' | 'private' | 'public'
+  on: Checked<boolean>
+}
+
+export interface SharedFolder {
+  id: string
+  name: string
+  path: string
+  share_access: Checked<string>
+  file_access: Checked<string>
+}
+
+export interface UncheckedItem {
+  id: string
+  what: string
+  why: string
+}
+
+export interface NetworkSnapshot {
+  checked_at: string
+  connected: ConnectedProgram[]
+  listening: ListeningProgram[]
+  firewall: FirewallProfile[]
+  /** Null: which folders are shared could not be read. */
+  shares: Checked<SharedFolder[]>
+  /** Other makers' firewalls that are on. Null: could not be read. */
+  other_firewalls: Checked<string[]>
+  unchecked: UncheckedItem[]
+}
+
+export type FindingLabel = 'new' | 'changed' | 'listening' | 'firewall_off' | 'unchecked'
+
+/** What a finding is about, for its icon. */
+export type FindingSubject = 'program' | 'listening' | 'firewall' | 'share'
+
+export interface NetworkFinding {
+  id: string
+  label: FindingLabel
+  subject: FindingSubject
+  /** One sentence: what was seen. */
+  sentence: string
+  first_step: string
+  facts: { k: string; v: string; mono?: boolean }[]
+  first_seen: string
+  last_seen: string
+  why: string
+  certain: string
+  not_verified: string
+  steps: string[]
+  /** The lines of "What AIOS saw" this finding is about. */
+  rows: string[]
 }

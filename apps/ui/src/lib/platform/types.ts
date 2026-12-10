@@ -33,4 +33,28 @@ export interface PlatformText {
   verifyCommand: string;
   /** The engine build that runs on the graphics card here, as in build/targets.json. */
   gpuBuild: EngineBuild;
+  /** Network security: the OS's own names for what it reads and where its steps send a person. */
+  network: NetworkText;
+}
+
+export interface NetworkText {
+  /** What AIOS calls the firewall on its own screens. */
+  firewall: string;
+  /** The switch as the OS's security app labels it. */
+  firewallSwitch: string;
+  securityApp: string;
+  firewallPage: string;
+  networks: { domain: string; private: string; public: string };
+  taskManager: string;
+  taskManagerKeys: string;
+  fileExplorer: string;
+  installedApps: string;
+  remoteDesktop: string;
+  remoteDesktopPage: string;
+  fileSharing: string;
+  sharingPage: string;
+  /** Who can open a folder, named by the account's SID (the same in every language). */
+  accounts: Record<string, string>;
+  /** Why something could not be read, by the backend's reason code. */
+  reasons: { needs_administrator: string; access_denied: string; not_this_os: string; timeout: string; failed: string };
 }

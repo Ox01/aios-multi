@@ -14,6 +14,8 @@ from aios_backend import linked, prices
 from aios_backend.apps.chat.answers import AnswerSource
 from aios_backend.apps.chat.router import router as chat_router
 from aios_backend.apps.evidence.router import router as evidence_router
+from aios_backend.apps.knowledge import service as knowledge_service
+from aios_backend.apps.knowledge.queue import ReadingQueue
 from aios_backend.apps.knowledge.router import router as knowledge_router
 from aios_backend.apps.media.router import router as media_router
 from aios_backend.apps.models import service as models_service
@@ -21,6 +23,9 @@ from aios_backend.apps.models.downloads import Downloads
 from aios_backend.apps.models.engine import LocalEngine
 from aios_backend.apps.models.mirror import ModelMirror
 from aios_backend.apps.models.router import router as models_router
+from aios_backend.apps.network_security import repository as network_repository
+from aios_backend.apps.network_security import service as network_service
+from aios_backend.apps.network_security.router import router as network_router
 from aios_backend.apps.projects.router import router as projects_router
 from aios_backend.apps.resources import service as resources_service
 from aios_backend.apps.resources.router import router as resources_router
@@ -33,12 +38,13 @@ from aios_backend.apps.voice.router import router as voice_router
 from aios_backend.apps.voice.service import Recordings as VoiceRecordings
 from aios_backend.apps.voice.service import Sessions as VoiceSessions
 from aios_backend.components import Components, ComponentState
-from aios_backend.config import Settings
+from aios_backend.config import Profile, Settings
 from aios_backend.engine import EngineManager
 from aios_backend.errors import AppError
 from aios_backend.evidence import process as writer_process
 from aios_backend.evidence import pump
 from aios_backend.evidence.client import WriterClient
+from aios_backend.library import meaning
 from aios_backend.local import LocalModels
 from aios_backend.media import MediaSource
 from aios_backend.origin import HuggingFaceOrigin
@@ -48,8 +54,10 @@ from aios_backend.routes import VERSION
 from aios_backend.routes import router as system_router
 from aios_backend.runtime import Generations
 from aios_backend.voice import VoiceManager
+from aios_common import platforms
 from aios_common.asgi_auth import LoopbackTokenMiddleware
 from aios_common.logging import file_handler, get_logger, log_event
+from aios_common.platforms.network import NetworkReader
 from db.session import Database
 from db.sqlcipher import DatabaseKeyMissing
 
@@ -128,6 +136,25 @@ def remember_resource_models(database: Database) -> None:
         log_event(log, "resource_models_unreadable", error_code=type(exc).__name__)
 
 
+def index_knowledge(database: Database) -> None:
+    """Passages for documents in My secure knowledge read before passages existed (migration
+    0024). In the background at start-up; a library that cannot be read now is indexed next time."""
+    try:
+        with database.session() as session:
+            if knowledge_service.index_missing(session):
+                session.commit()
+        # Read again once, a few at a time, documents read before headings, sheets and rows
+        # were kept (B3, F5).
+        while True:
+            with database.session() as session:
+                done = knowledge_service.read_again_old(session)
+                session.commit()
+            if not done:
+                break
+    except Exception as exc:
+        log_event(log, "knowledge_index_failed", error_code=type(exc).__name__)
+
+
 def load_safe_mode(database: Database) -> bool:
     """Saved Safe mode; off if chats.db cannot be read (then nothing else works either)."""
     try:
@@ -149,6 +176,7 @@ def create_app(
     signing_seed: Callable[[], bytes] | None = None,
     local: bool = False,
     media: MediaSource | None = None,
+    network_reader: Callable[[], NetworkReader] | None = None,
 ) -> FastAPI:
     """The seams below are None until their modules exist; the endpoints then answer 409/503.
 
@@ -160,6 +188,8 @@ def create_app(
     Without either, evidence stays queued in the outbox (pending) and export answers 503.
     ``media``: what makes pictures and videos (R-7): the provider router in front of the company
     server's media service (backend.exe), or a fake in tests. None: ``media_unavailable``.
+    ``network_reader``: what the Network security skill reads (tests pass a fake); by default
+    this computer, through the platform layer.
     ``local``: answer with the installed model through the engine and download models from
     their origin (backend.exe, ``aios-backend serve``); seams passed explicitly still win.
     """
@@ -205,6 +235,7 @@ def create_app(
         await asyncio.to_thread(remember_resource_models, database)
         await manager.startup()  # ends orphaned engines (IPC-52), starts the watcher
         await voice.startup()  # the same for whisper-server (IPC-38)
+        app.state.network.start()  # checks only while the Network security skill is on
         # Memory, processor, disk: milliseconds, read before the app asks, so it shows them.
         engine_api = app.state.local_engine
         await asyncio.to_thread(reread_hardware, database, settings, engine_api, False)
@@ -212,6 +243,16 @@ def create_app(
         reading = asyncio.create_task(
             asyncio.to_thread(reread_hardware, database, settings, engine_api, True)
         )
+        indexing = asyncio.create_task(asyncio.to_thread(index_knowledge, database))
+        queue: ReadingQueue | None = app.state.knowledge_queue
+        if queue is not None:
+            queue.start()  # files left waiting when the app stopped are read now (B1)
+        if indexer is not None:
+            # The model is opened in the background: start-up does not wait for it.
+            opening = asyncio.create_task(
+                asyncio.to_thread(lambda: meaning.use(meaning.load(settings.models_dir)))
+            )
+            indexer.start()
         child = None
         if app.state.writer is None and start_writer:
             try:
@@ -228,7 +269,13 @@ def create_app(
             components.evidence_writer = ComponentState.STARTING
             pumping = asyncio.create_task(pump.run(database, app.state.writer, components))
         yield
-        await asyncio.wait([reading], timeout=10)  # a reading still running finishes first
+        await asyncio.wait([reading, indexing], timeout=10)  # work still running finishes first
+        if queue is not None:
+            await asyncio.to_thread(queue.stop)
+        if indexer is not None:
+            await asyncio.wait([opening], timeout=10)
+            await asyncio.to_thread(indexer.stop)
+            meaning.use(None)
         # A summary still being written after the last answer: let it finish briefly (G-05).
         await asyncio.to_thread(app.state.generations.background.wait, 5.0)
         if pumping is not None:
@@ -239,6 +286,7 @@ def create_app(
                 log_event(log, "shutdown_checkpoint_failed", error_code=type(exc).__name__)
         if child is not None:
             child.stop()
+        await asyncio.to_thread(app.state.network.close)
         await app.state.voice_sessions.close()
         await app.state.voice_recordings.close()
         await voice.shutdown()
@@ -278,6 +326,22 @@ def create_app(
     # fixed development seed. Tests that rotate keys pass their own.
     app.state.signing_seed = signing_seed
     app.state.downloads = Downloads()
+    # Files added to My secure knowledge are read one by one in the background (backend.exe);
+    # without it (tests, development) they are read as they are added.
+    app.state.knowledge_queue = ReadingQueue(database) if local else None
+    # The meaning index (whole-library spec B5): its pinned model, downloaded on request, and the
+    # background indexer. Without the model, keyword search answers alone (C11).
+    app.state.search_model = meaning.ModelFiles(settings.models_dir) if local else None
+    indexer = meaning.Indexer(database, app.state.generations) if local else None
+    desktop = settings.profile == Profile.DESKTOP
+    app.state.network = network_service.NetworkChecks(
+        database,
+        network_repository.Store(settings),
+        network_reader
+        or (lambda: platforms.current().network_reader(network_service.own_pids(desktop))),
+        app.state.generations,
+        lambda: app.state.answers,
+    )
     register_error_handlers(app)
     app.include_router(system_router)
     for router in (
@@ -293,6 +357,7 @@ def create_app(
         skills_router,
         resources_router,
         voice_router,
+        network_router,
     ):
         app.include_router(router)
     app.add_middleware(LoopbackTokenMiddleware, public_paths=settings.public_paths)

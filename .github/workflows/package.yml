@@ -1,5 +1,5 @@
 # Reusable: build the backend for one build target, smoke-test it, and package the app when the
-# target has packaging (ADR 0018). Called by ci.yml (unsigned) and release.yml (signed) once per
+# target has packaging (ADR 0019). Called by ci.yml (unsigned) and release.yml (signed) once per
 # target; uses the engines its engines.yml run uploaded.
 #   backend + evidence writer build and start (B-03 / AC-23; D-01 / AC-10 on a shipped target)
 #   installer as an artefact (B-02 step two), with its SBOM (B-05)

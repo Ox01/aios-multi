@@ -1,4 +1,4 @@
-// The Windows part of the packaged app's configuration (ADR 0018). Merged into
+// The Windows part of the packaged app's configuration (ADR 0019). Merged into
 // apps/desktop/electron-builder.config.mjs; paths are relative to apps/desktop.
 export default function windows() {
   return {

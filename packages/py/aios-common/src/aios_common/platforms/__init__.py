@@ -50,7 +50,7 @@ def for_id(platform_id: str) -> Platform:
 
 def require_shipped(platform: Platform | None = None, *, test_build: bool = False) -> Platform:
     """The current platform, or ``UnsupportedPlatform`` if AIOS does not ship for it.
-    ``test_build``: the installed app is a test build of a port (ADR 0018), which may start on
+    ``test_build``: the installed app is a test build of a port (ADR 0019), which may start on
     an OS that does not ship yet."""
     chosen = platform or current()
     if not chosen.shipped and not test_build:

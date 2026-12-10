@@ -1,4 +1,4 @@
-"""Smoke-test the built backend and evidence writer for one build target (ADR 0018).
+"""Smoke-test the built backend and evidence writer for one build target (ADR 0019).
 
     uv run python tools/smoke_backend.py [--target win-x64]   # default: this machine's target
 

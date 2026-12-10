@@ -1,4 +1,4 @@
-"""Build targets (ADR 0018): what AIOS can be built for, read from build/targets.json.
+"""Build targets (ADR 0019): what AIOS can be built for, read from build/targets.json.
 
 A target is an operating system plus a processor architecture, e.g. ``win-x64``. Every build
 tool takes ``--target <id>`` and defaults to the machine it runs on (``host_target()``).
@@ -123,7 +123,7 @@ def _settings(platform_name: str) -> ModuleType:
 
 def platform_settings(target: Target) -> ModuleType:
     """The target's OS build settings, build/platforms/<platform>/settings.py: everything the
-    shared build tools need to know about that OS (ADR 0018), so they never check the OS."""
+    shared build tools need to know about that OS (ADR 0019), so they never check the OS."""
     return _settings(target.platform)
 
 

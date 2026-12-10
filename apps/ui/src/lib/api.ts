@@ -37,8 +37,11 @@ import {
 } from '@/bridge/live'
 import { useStore } from './store'
 import { useExtras } from './extras'
+import { networkActions } from './networkSecurity'
 import { askAllowOnce } from './allowOnce'
 import { kindOf } from '@/data/knowledge'
+import type { KnowledgeMode } from '@/features/chat/knowledgeUse'
+import type { KnowledgeCheck, KnowledgeCollectionInfo, LibraryProgress, SearchModel } from '@aios/bridge-contract'
 import type {
   BackupResult,
   Classification,
@@ -75,7 +78,7 @@ export type RestoreResult = { ok: true; epoch: number | null } | { ok: false; er
 export type ImportOutcome = { ok: true; result: ImportResult } | { ok: false; error: string; code?: string }
 
 /** The settings a person can change; the rest are results of checks. */
-export type SettingsChange = Partial<Pick<Settings, 'update_check' | 'catalogue_check' | 'safe_mode_cpu' | 'default_model_id' | 'voice_languages'>>
+export type SettingsChange = Partial<Pick<Settings, 'update_check' | 'catalogue_check' | 'safe_mode_cpu' | 'default_model_id' | 'voice_languages' | 'knowledge_auto'>>
 
 /** Characters in a recovery key without hyphens: 8 groups of 4 (Recovery Package v1, §3). */
 export const RECOVERY_KEY_LENGTH = 32
@@ -106,6 +109,20 @@ function offerContinueIfDropped(id: string, assistant: { id: string; status: str
 }
 
 const afterConversation = (id: string) => () => Promise.all([refreshConversation(id), refreshEvents()])
+
+/** The first answers a short title is still written after (the backend's TITLE_TRIES). */
+const TITLE_TRIES = 3
+/**
+ * After one of the first answers, the local model writes a short title in the background. Read the
+ * conversation again a little later, so the new title shows in the list by itself.
+ */
+function refreshTitleSoon(id: string): void {
+  const answers = s().messages.filter((m) => m.conversation_id === id && m.role === 'assistant').length
+  if (answers > TITLE_TRIES) return
+  // The title is written after the answer, when the engine is free: on a slow computer that can
+  // take a while (found in the app: 13 s), so look again a few times.
+  for (const wait of [3000, 8000, 15000, 30000, 60000]) setTimeout(() => void refreshConversation(id).catch(() => undefined), wait)
+}
 
 /**
  * The signed Activity record of an answer is written a few seconds after the answer (the evidence
@@ -363,7 +380,8 @@ export const api = {
     messages: (id: string) => s().messages.filter((m) => m.conversation_id === id),
     /** POST /conversations/{id}/messages */
     /** ``review``: open the question on Review (the line under the message box). */
-    send: async (id: string, text: string, knowledgeIds: string[] = [], review = false): Promise<SendResult> => {
+    /** ``mode``: Use my knowledge (Auto, Chosen files or Off). */
+    send: async (id: string, text: string, knowledgeIds: string[] = [], review = false, mode?: KnowledgeMode): Promise<SendResult> => {
       // A linked cloud AI model asks every time ("Allow once"); nothing is sent until it is allowed.
       // The question says which private details will be hidden; if that check cannot be made,
       // nothing is asked and nothing is sent.
@@ -375,12 +393,13 @@ export const api = {
       // The words appear as they are written; the stored messages replace them when it ends.
       const endLive = watchAnswer(id, text)
       try {
-        const exchange = await bridge().conversations.send(id, text, knowledgeIds, allowed, answer.sendOnce)
+        const exchange = await bridge().conversations.send(id, text, knowledgeIds, allowed, answer.sendOnce, mode)
         endLive()
         clearRefusal(id)
         // refreshHealth: a graphics-card-to-processor fallback during this answer shows its notice now (D-06).
         await Promise.all([loadMessages(id), afterConversation(id)(), refreshHealthQuietly()])
         settleEvidence(id)
+        refreshTitleSoon(id)
         offerContinueIfDropped(id, exchange?.assistant)
         return { ok: true }
       } catch (err) {
@@ -421,7 +440,7 @@ export const api = {
         })
     },
     /** ``knowledgeIds``: the documents chosen in the composer, asked with again. */
-    regenerate: async (id: string, knowledgeIds: string[] = []) => {
+    regenerate: async (id: string, knowledgeIds: string[] = [], mode?: KnowledgeMode) => {
       const toResource = s().conversations.find((c) => c.id === id)?.current_provider === 'resource'
       const answer = toResource ? await askAllowOnce(id, true) : { allowed: false, sendOnce: [] }
       if (answer === 'failed') {
@@ -432,7 +451,7 @@ export const api = {
       if (toResource && !allowed) return
       const endLive = watchAnswer(id, null)
       try {
-        const exchange = await bridge().conversations.regenerate(id, allowed, knowledgeIds, answer.sendOnce)
+        const exchange = await bridge().conversations.regenerate(id, allowed, knowledgeIds, answer.sendOnce, mode)
         endLive()
         clearRefusal(id)
         await loadMessages(id)
@@ -810,7 +829,8 @@ export const api = {
     setEnabled: (id: string, enabled: boolean) => {
       // The switch moves at once; the backend's answer follows.
       useExtras.setState((x) => ({ installedSkills: x.installedSkills.map((k) => (k.id === id ? { ...k, enabled } : k)) }))
-      return change('Skill not changed', () => bridge().skills.setEnabled(id, enabled), refreshSkills)
+      // Switching a skill that keeps findings is noted in Activity.
+      return change('Skill not changed', () => bridge().skills.setEnabled(id, enabled), () => Promise.all([refreshSkills(), refreshEvents()]))
     },
     remove: (id: string) => change('Skill not removed', () => bridge().skills.remove(id), () => Promise.all([refreshSkills(), refreshEvents()])),
     /** The system file dialog; null when cancelled. */
@@ -832,6 +852,18 @@ export const api = {
       }
     },
     installFile: (path: string) => change('Skill not added', () => bridge().skills.installFile(path), () => Promise.all([refreshSkills(), refreshEvents()])),
+  },
+
+  /**
+   * Network security: GET /network-security, POST /network-security/check, POST .../findings/{id}/explain,
+   * DELETE /network-security/findings. The backend reads this computer; nothing here changes it.
+   */
+  networkSecurity: {
+    ...networkActions,
+    deleteFindings: async () => {
+      await networkActions.deleteFindings()
+      await refreshEvents()
+    },
   },
 
   /**
@@ -907,6 +939,84 @@ export const api = {
       } catch (err) {
         await refreshKnowledge().catch(() => undefined)
         reportFailure(err, 'Not read again')
+      }
+    },
+    /** The search model for meaning search (B5). */
+    searchModel: async (): Promise<SearchModel | null> => {
+      try {
+        return await bridge().knowledge.searchModel()
+      } catch {
+        return null
+      }
+    },
+    downloadSearchModel: async (): Promise<SearchModel | null> => {
+      try {
+        return await bridge().knowledge.downloadSearchModel()
+      } catch (err) {
+        reportFailure(err, 'Search model not downloaded')
+        return null
+      }
+    },
+    /** How many files are at each stage: one bar for the whole library (F10). */
+    progress: async (): Promise<LibraryProgress | null> => {
+      try {
+        return await bridge().knowledge.progress()
+      } catch {
+        return null
+      }
+    },
+    /** Collections, and whether Auto may use each (R11). */
+    collections: async (): Promise<KnowledgeCollectionInfo[]> => {
+      try {
+        return await bridge().knowledge.collections()
+      } catch {
+        return []
+      }
+    },
+    /** Leave a collection out of automatic use, or use it again. */
+    setAutoUse: async (name: string, autoUse: boolean): Promise<KnowledgeCollectionInfo[] | null> => {
+      try {
+        const out = await bridge().knowledge.setAutoUse(name, autoUse)
+        void refreshEvents().catch(() => undefined)
+        return out
+      } catch (err) {
+        reportFailure(err, 'Not changed')
+        return null
+      }
+    },
+  },
+  /** Checks across many files (whole-library spec F11). */
+  checks: {
+    start: async (conversationId: string, messageId: string): Promise<KnowledgeCheck | null> => {
+      try {
+        return await bridge().conversations.startCheck(conversationId, messageId)
+      } catch (err) {
+        reportFailure(err, 'Check not started')
+        return null
+      }
+    },
+    list: async (conversationId: string): Promise<KnowledgeCheck[]> => {
+      try {
+        return await bridge().conversations.checks(conversationId)
+      } catch {
+        return []
+      }
+    },
+    /** Send an answer written from documents to another model too (R3), or keep it back. */
+    addAnswer: async (conversationId: string, messageId: string, added: boolean): Promise<void> => {
+      try {
+        await bridge().conversations.addAnswer(conversationId, messageId, added)
+        await loadMessages(conversationId)
+      } catch (err) {
+        reportFailure(err, 'Not changed')
+      }
+    },
+    stop: async (conversationId: string, checkId: string): Promise<KnowledgeCheck | null> => {
+      try {
+        return await bridge().conversations.stopCheck(conversationId, checkId)
+      } catch (err) {
+        reportFailure(err, 'Check not stopped')
+        return null
       }
     },
   },

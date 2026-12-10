@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({}));
 
-/** build/targets.json (ADR 0018): one entry per OS and architecture AIOS can be built for. */
+/** build/targets.json (ADR 0019): one entry per OS and architecture AIOS can be built for. */
 interface Target {
   platform: string;
   node: NodeJS.Platform;

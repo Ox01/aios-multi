@@ -148,13 +148,20 @@ class LocalModels:
             sent = False
             stream: engine_client.Streamed | None = None
             try:
+                if out.aborted:  # Stop pressed while the engine was being made ready
+                    raise engine_client.EngineAnswerError("stopped")
                 stream = engine_client.stream_chat(engine, messages)
+                out._inner = stream  # Stop reaches the engine request (``Streamed.abort``)
+                if out.aborted:
+                    stream.abort()
                 for chunk in stream:
                     sent = True
                     yield chunk
                 out.usage = stream.usage
                 return
             except Exception:
+                if out.aborted:  # closed by Stop: no engine to check, nothing to try again
+                    raise
                 lost = attempt == 1 and not sent and self._call(self._manager.lost_gpu(engine))
                 if not lost:
                     raise
@@ -217,6 +224,12 @@ class LocalModels:
             loaded_model_id=loaded,
             fallback=fallback,
         )
+
+    def loaded_local(self) -> str | None:
+        """The installed model the engine has running now, or None (not started, loading,
+        unloaded while idle, failed)."""
+        current = self.state()
+        return current.loaded_model_id if current.state == "ready" else None
 
     def start(self, model_id: str, model_path: str, cpu_only: bool) -> EngineState:
         self._call(self._manager.set_safe_mode(cpu_only))

@@ -1,4 +1,4 @@
-# CI on macOS (ADR 0018): the unit and end-to-end suites, the engines and the unsigned test build
+# CI on macOS (ADR 0019): the unit and end-to-end suites, the engines and the unsigned test build
 # of macos-arm64. Not a required check until macOS ships.
 #
 # GitHub's macOS arm64 runners are scarce, so this runs on main, nightly and when started by hand,
@@ -67,7 +67,7 @@ jobs:
           path: ${{ runner.temp }}/cross-os
           retention-days: 3
 
-  # The py-unit, ts-unit and e2e suites on macOS 15, the minimum (ADR 0018, D7), in one job: each
+  # The py-unit, ts-unit and e2e suites on macOS 15, the minimum (ADR 0019, D7), in one job: each
   # extra job is one more request for a scarce runner. Every suite runs even when one fails. The
   # same job makes macOS's packages for the cross-OS check and opens Linux's and Windows's.
   checks:
@@ -135,7 +135,7 @@ jobs:
     uses: ./.github/workflows/engines.yml
     with: { target: macos-arm64, one_job: true }   # cpu and metal in one job; the runner may have no usable GPU
 
-  # The unsigned test build (ADR 0018, D2).
+  # The unsigned test build (ADR 0019, D2).
   package:
     name: macos-arm64 package
     needs: engines                               # not checks: it runs alongside, one macOS runner fewer to wait for

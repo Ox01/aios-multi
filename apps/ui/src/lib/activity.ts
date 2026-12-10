@@ -112,7 +112,7 @@ export function describeEvent(e: EvidenceEvent, l: ActivityLookups): ActivityLin
       return { ...base, kind: 'questions', who: 'AIOS', what: 'Did not send a message to the AI because it was too long', about: conversation }
     case 'provider_changed':
       if (p.scope === 'project_default') return { ...base, kind: 'sharing', what: p.enabled ? 'Set new conversations in a project to run on the company server' : 'Set new conversations in a project to run on this computer again', about: project, left: false }
-      return { ...base, kind: 'sharing', what: e.provider === 'company' ? 'Moved a conversation to the company server. Its history was sent there' : e.provider === 'resource' ? 'Moved a conversation to a linked cloud AI model. Its history was sent there' : 'Moved a conversation back to this computer. Nothing was sent', about: conversation }
+      return { ...base, kind: 'sharing', what: e.provider === 'company' ? 'Moved a conversation to the company server. Its history goes there with the next message' : e.provider === 'resource' ? 'Moved a conversation to a linked cloud AI model. Its history goes there with the next message' : 'Moved a conversation back to this computer. Nothing was sent', about: conversation }
     case 'project_created':
       return { ...base, kind: 'projects', what: p.default ? 'Created your first project' : 'Created a project', about: project }
     case 'project_reclassified':
@@ -188,6 +188,30 @@ export function describeEvent(e: EvidenceEvent, l: ActivityLookups): ActivityLin
       const what = n === 0 ? `Tried to add ${pluralise(missed, 'document')}, but AIOS could not read ${missed === 1 ? 'it' : 'them'}` : missed > 0 ? `${added}. AIOS could not read ${missed === 1 ? 'one other' : `${missed} others`}` : `${added}. The originals stayed where they were`
       return { ...base, kind: 'knowledge', what, about: typeof p.collection === 'string' ? p.collection : undefined }
     }
+    case 'knowledge_used': {
+      const docs = typeof p.documents === 'number' ? p.documents : 0
+      const searched = typeof p.searched === 'number' ? p.searched : 0
+      const how: Record<string, string> = {
+        answer: `Answered from ${pluralise(docs, 'document')} in your secure knowledge`,
+        across: `Answered from ${pluralise(docs, 'document')} in your secure knowledge, across many files`,
+        find: `Listed ${pluralise(docs, 'document')} from your secure knowledge`,
+        summarise: 'Summarised your secure knowledge',
+        chosen: `Answered from ${pluralise(docs, 'document')} you chose`,
+      }
+      // Chosen files are read, not searched for: no "Searched 0 documents" (found in testing).
+      const what = p.kind === 'chosen' ? `${how.chosen}, on this computer` : `${how[String(p.kind)] ?? 'Used your secure knowledge'}. Searched ${pluralise(searched, 'document')}, on this computer`
+      return { ...base, kind: 'knowledge', who: 'AIOS', what }
+    }
+    case 'knowledge_scope_changed':
+      return { ...base, kind: 'knowledge', what: p.auto_use ? 'Let AIOS use a collection automatically again' : 'Left a collection out of automatic use' }
+    case 'knowledge_check_started':
+      return { ...base, kind: 'knowledge', what: `Started a check of ${pluralise(typeof p.documents === 'number' ? p.documents : 0, 'matching file')}` }
+    case 'knowledge_check_ended': {
+      const read = typeof p.read === 'number' ? p.read : 0
+      const total = typeof p.documents === 'number' ? p.documents : 0
+      const what = p.status === 'stopped' ? `Stopped a check after ${read} of ${pluralise(total, 'file')}` : `Finished a check of ${pluralise(total, 'file')}`
+      return { ...base, kind: 'knowledge', what }
+    }
     case 'knowledge_removed':
       return { ...base, kind: 'knowledge', what: 'Removed a document from your secure knowledge. The original was not touched', about: typeof p.collection === 'string' ? p.collection : undefined }
     case 'skill_installed': {
@@ -197,6 +221,18 @@ export function describeEvent(e: EvidenceEvent, l: ActivityLookups): ActivityLin
     case 'skill_removed': {
       const s = skillOf(p)
       return { ...base, kind: 'extending', what: `Removed the skill ${s ? `\u201c${s.name}\u201d` : ''} from your AI`.replace('  ', ' ') }
+    }
+    case 'skill_turned_off': {
+      const s = skillOf(p)
+      return { ...base, kind: 'extending', what: `Turned off ${s ? `the skill \u201c${s.name}\u201d` : 'a skill'}. It stopped checking at once` }
+    }
+    case 'skill_turned_on': {
+      const s = skillOf(p)
+      return { ...base, kind: 'extending', what: `Turned on ${s ? `the skill \u201c${s.name}\u201d` : 'a skill'}` }
+    }
+    case 'skill_findings_deleted': {
+      const s = skillOf(p)
+      return { ...base, kind: 'extending', what: `Deleted the findings kept by ${s ? `the skill \u201c${s.name}\u201d` : 'a skill'}` }
     }
     case 'resource_linked':
       return { ...base, kind: 'extending', what: `Linked ${p.resource ? String(p.resource) : 'a resource'} to your AI. Nothing was sent`, about: typeof p.provider === 'string' ? p.provider : undefined }

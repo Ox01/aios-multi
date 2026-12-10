@@ -1,6 +1,6 @@
 {
   "$schema": "./targets.schema.json",
-  "_readme": "ADR 0018: what AIOS can be built for. A target is an OS plus an architecture. Every build tool takes --target <id> (default: this machine). shipped must match the Python and Electron platform layers (tests/build/test_targets.py, apps/desktop/tests/unit/targets.test.ts). The SQLCipher pin for each target is in build/sqlcipher/pin.json.",
+  "_readme": "ADR 0019: what AIOS can be built for. A target is an OS plus an architecture. Every build tool takes --target <id> (default: this machine). shipped must match the Python and Electron platform layers (tests/build/test_targets.py, apps/desktop/tests/unit/targets.test.ts). The SQLCipher pin for each target is in build/sqlcipher/pin.json.",
   "win-x64": {
     "platform": "windows",
     "node": "win32",

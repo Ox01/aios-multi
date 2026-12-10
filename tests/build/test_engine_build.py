@@ -1,7 +1,7 @@
 """build/engines/build.py: the CMake flags, variants and pins, checked without building.
 
 The Windows flag lists are spelled out in full: they are what the shipped llama-server and
-whisper-server were built with before the two engine scripts were merged (ADR 0018), and a
+whisper-server were built with before the two engine scripts were merged (ADR 0019), and a
 change to them changes the shipped binaries.
 """
 

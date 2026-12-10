@@ -46,7 +46,8 @@ export function ChatPane({ conversation, project, onBack }: { conversation: Conv
   const isCompany = conversation.current_provider === 'company'
   /** "Standard · Qwen3 8B" for an answer from this computer; the server's own name otherwise. */
   const companyModel = useStore(selectCompanyModelName)
-  const modelName = (m: Message) => (m.provider === 'company' ? companyModel : m.provider === 'resource' ? (m.model_id ?? '') : modelLabelById(m.model_id, installed))
+  // An answer AIOS wrote itself from the library (a count, a list, a summary): no AI model wrote it.
+  const modelName = (m: Message) => (m.model_id === 'aios-library' ? 'AIOS · from your library' : m.provider === 'company' ? companyModel : m.provider === 'resource' ? (m.model_id ?? '') : modelLabelById(m.model_id, installed))
 
   // A starter fills the message box through the same parameters Home uses: ?draft=<id>, plus example=1 for the full example.
   const fillFrom = (id: string, withExample: boolean) => {
@@ -211,8 +212,13 @@ export function ChatPane({ conversation, project, onBack }: { conversation: Conv
                   isLast={lastAssistant?.id === m.id}
                   generating={busy}
                   phase={busy && generation?.message_id === m.id ? generation.phase : null}
-                  onRegenerate={() => api.conversations.regenerate(conversation.id, conversation.current_provider === 'local' ? (chosenDocs ?? []) : [])}
+                  onRegenerate={() => {
+                    const mode = useKnowledgeUse.getState().mode[conversation.id] ?? 'auto'
+                    const ids = conversation.current_provider === 'local' && mode === 'chosen' ? (chosenDocs ?? []) : []
+                    return api.conversations.regenerate(conversation.id, ids, mode)
+                  }}
                   onContinueLocally={() => void api.conversations.continueLocally(conversation.id, { partialMessageId: m.id })}
+                  onAskAgainWith={(ids) => void api.conversations.regenerate(conversation.id, ids, 'chosen')}
                   highlighted={highlightId === m.id}
                 />
               )
@@ -273,7 +279,7 @@ function MoveDivider({ to, at, modelName }: { to: ProviderType; at: string; /** 
       <span className={cn('h-px flex-1', away ? 'bg-ink/30' : 'bg-green/40')} />
       <span className={cn('inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-2xs font-medium', away ? 'border-ink/30 bg-paper-deep text-ink' : 'border-green/30 bg-green-wash text-green-dark')}>
         <ArrowRightLeft className="size-3" />
-        {away ? `Moved to ${where} · ${formatTime(at)} · its history was sent` : `Moved back to this computer · ${formatTime(at)} · nothing was sent`}
+        {away ? `Moved to ${where} · ${formatTime(at)} · its history goes with your next message` : `Moved back to this computer · ${formatTime(at)} · nothing was sent`}
       </span>
       <span className={cn('h-px flex-1', away ? 'bg-ink/30' : 'bg-green/40')} />
     </div>

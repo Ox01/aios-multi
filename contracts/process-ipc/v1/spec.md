@@ -315,7 +315,7 @@ new version.
 - [ ] Confirm whether the Master fixes the backend start timeout (120 s, raised from 30 s after
   the first start on a clean machine took longer) and an engine start timeout.
 
-## 16 Platforms (ADR 0018)
+## 16 Platforms (ADR 0019)
 
 The rules above hold on every OS AIOS ships for. Where a rule names a Windows mechanism, this is
 how each OS meets it. macOS and Linux do not ship yet (`build/targets.json`); a row marked
@@ -328,7 +328,7 @@ how each OS meets it. macOS and Linux do not ship yet (`build/targets.json`); a 
 | IPC-14 exclusive port | `SO_EXCLUSIVEADDRUSE` | no reuse option is set (no `SO_REUSEADDR` or `SO_REUSEPORT`), so no other socket can bind the same address and port while it is in use | as macOS |
 | IPC-32 engine environment | `SystemRoot`, `PATH` = own folder + System32, private `TEMP`/`TMP` | `PATH` = own folder + `/usr/bin:/bin`; `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` = a private folder; libraries found next to the program (rpath), never through `DYLD_*` | as macOS, with `$ORIGIN` and no `LD_*` |
 | IPC-40 evidence writer environment | as IPC-32 (Credential Manager needs nothing more) | as IPC-32, but `HOME` is the user's real home folder: the login keychain, which holds the writer's signing key, is found through it (`Platform.keystore_env`) | pending (Linux port: Secret Service) |
-| IPC-50 children die with the backend | Job Object with kill-on-close | **pending** (ADR 0018, D1): children stop when the backend stops normally; after the backend is killed outright they are ended at the next start (IPC-52) | **pending**, as macOS |
+| IPC-50 children die with the backend | Job Object with kill-on-close | **pending** (ADR 0019, D1): children stop when the backend stops normally; after the backend is killed outright they are ended at the next start (IPC-52) | **pending**, as macOS |
 | IPC-51 the backend stops with the app | `taskkill /T` stops the backend's process tree | the backend runs in its own process group; SIGTERM, then SIGKILL after a grace period, to the whole group | as macOS |
 | IPC-52 orphan clean-up | an orphan's parent is gone | an orphan is re-parented to launchd (pid 1) | re-parented to init (pid 1) or a session subreaper: pending (Linux port) |
 | IPC-53 handles not inherited | `close_fds` (default) | `close_fds` (default) | `close_fds` (default) |

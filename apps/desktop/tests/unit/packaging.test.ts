@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/** apps/desktop/electron-builder.config.mjs, for one build target (ADR 0018). */
+/** apps/desktop/electron-builder.config.mjs, for one build target (ADR 0019). */
 const DESKTOP = path.join(import.meta.dirname, "../..");
 const TARGETS = JSON.parse(readFileSync(path.join(DESKTOP, "../../build/targets.json"), "utf8")) as Record<
   string,
@@ -63,7 +63,7 @@ describe("macOS packaging (ad-hoc signed test build)", () => {
       { target: "zip", arch: ["arm64"] },
     ]);
     expect(config.mac.identity).toBeNull();
-    expect(config.mac.minimumSystemVersion).toBe("15.0"); // ADR 0018, D7
+    expect(config.mac.minimumSystemVersion).toBe("15.0"); // ADR 0019, D7
     expect(config.mac.extendInfo.NSMicrophoneUsageDescription).toMatch(/dictate/);
     const to = config.extraResources.map((r: Resource) => r.to);
     expect(to).toEqual(
@@ -74,7 +74,7 @@ describe("macOS packaging (ad-hoc signed test build)", () => {
       expect(existsSync(path.join(DESKTOP, file)), file).toBe(true);
   });
 
-  it("signs the app ad hoc after packing it, and only on macOS (ADR 0018, D2)", async () => {
+  it("signs the app ad hoc after packing it, and only on macOS (ADR 0019, D2)", async () => {
     const config = (await configFor("macos-arm64")) as Record<string, any>;
     const { default: adhocSign } = await import("../../../../build/platforms/macos/adhoc-sign.mjs");
     expect(config.afterPack).toBe(adhocSign);

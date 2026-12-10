@@ -8,7 +8,7 @@ import type { DesktopPlatform } from "./types.js";
 const dataDir = () => path.join(os.homedir(), "Library", "Application Support", "AIOS");
 
 /**
- * macOS on Apple silicon: being ported, not shipped yet (ADR 0018). The backend runs in its own
+ * macOS on Apple silicon: being ported, not shipped yet (ADR 0019). The backend runs in its own
  * process group, like on every POSIX system (posix.ts).
  */
 export const macos: DesktopPlatform = {
@@ -47,7 +47,7 @@ export const macos: DesktopPlatform = {
     return path.join(dataDir(), "electron");
   },
 
-  // No signed update feed until macOS builds are signed and notarised (ADR 0018, D2).
+  // No signed update feed until macOS builds are signed and notarised (ADR 0019, D2).
   autoUpdate: false,
 
   // A Mac app always has a menu: the app, editing (copy and paste need it) and the window. No View

@@ -1,4 +1,4 @@
-// Build targets for the Node side of the build (ADR 0018): the same file and rules as
+// Build targets for the Node side of the build (ADR 0019): the same file and rules as
 // build/targets.py. A target is an OS plus an architecture, e.g. "win-x64".
 import { readFileSync } from "node:fs";
 

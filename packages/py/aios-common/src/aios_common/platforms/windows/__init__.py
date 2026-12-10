@@ -1,14 +1,20 @@
 """Windows 10 and 11: the platform AIOS ships for.
 
 Data in %LOCALAPPDATA%\\AIOS, keys in Windows Credential Manager, hardware from the registry and
-the Win32 API (``hardware``), child processes in a kill-on-close Job Object (``job``).
+the Win32 API (``hardware``), child processes in a kill-on-close Job Object (``job``), and what
+the Network security skill reads beyond connections and ports (``network``).
 """
 
 import os
+from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from aios_common.platforms.base import ChildJob, Hardware, Platform
 from aios_common.platforms.windows.hardware import GIB, hardware, ram_gb
+
+if TYPE_CHECKING:
+    from aios_common.platforms.network import NetworkReader
 
 __all__ = ["GIB", "WindowsPlatform", "ram_gb"]
 
@@ -52,6 +58,11 @@ class WindowsPlatform(Platform):
         from aios_common.platforms.windows.job import KillOnCloseJob
 
         return KillOnCloseJob()
+
+    def network_reader(self, own_pids: Iterable[int] = ()) -> "NetworkReader":
+        from aios_common.platforms.windows.network import WindowsNetworkReader
+
+        return WindowsNetworkReader(own_pids)
 
     def hardware(self, disk: Path) -> Hardware:
         return hardware(disk)

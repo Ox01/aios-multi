@@ -70,7 +70,7 @@ TypeScript (eslint, `packages/ts/config`):
 - New dependency = lock file updated in the same PR (`uv lock`, `pnpm install`); CI installs
   with `--frozen` and fails otherwise.
 - Platform-specific code only in the platform layers and `build/platforms/<os>/` (docs/platforms.md,
-  ADR 0018): never check the OS or name OS-specific paths, programs or wording outside
+  ADR 0019): never check the OS or name OS-specific paths, programs or wording outside
   `aios_common/platforms/`, `apps/desktop/src/main/platform/`, `apps/ui/src/lib/platform/` and
   `build/platforms/<os>/`. Build tools take `--target <id>` (`build/targets.json`). Windows is
   the only shipped target. Guard tests enforce it.

@@ -20,7 +20,7 @@ PIN = json.loads((ROOT / "build/sqlcipher/pin.json").read_text())
 
 
 def _host_target_id() -> str | None:
-    """This machine's build target (build/targets.py, ADR 0018), None if there is none."""
+    """This machine's build target (build/targets.py, ADR 0019), None if there is none."""
     spec = importlib.util.spec_from_file_location("aios_build_targets", ROOT / "build/targets.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

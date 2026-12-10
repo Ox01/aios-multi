@@ -58,7 +58,10 @@ const MESSAGES: Record<string, string> = {
   not_a_skill_file: "That is not a skill file. A skill file ends .aios-skill.",
   skill_file_invalid:
     "AIOS could not read that skill file. It needs a name, a line saying what it does and an instruction.",
-  too_many_files: "That folder has more than 500 files. Choose a smaller folder, or add the files you need.",
+  no_check_offered: "This answer has no check of every file to start.",
+  not_from_documents: "This answer was not written from your documents.",
+  search_model_unavailable: "The search model can be downloaded in the desktop app only.",
+  local_model_only: "Your documents are used only with the AI on this computer. Move this conversation to this computer first.",
   document_not_found: "A document you chose is no longer in My secure knowledge. Choose it again.",
   log_folder_missing: "There is no log folder yet, so there is nothing to put in a diagnostic file.",
   catalogue_check_off: "The check for new AI models is switched off.",
@@ -393,7 +396,11 @@ export function toKnowledgeDoc(d: LiveKnowledgeDoc): KnowledgeDoc {
     origin: d.origin,
     added_at: d.added_at,
     status: d.status,
+    stage: d.stage ?? undefined,
     problem: d.problem ?? undefined,
+    file_date: d.file_date ?? undefined,
+    doc_date: d.doc_date ?? undefined,
+    version: d.version ?? undefined,
     read_in_full: d.read_in_full ?? undefined,
     parts_read: d.parts_read ?? undefined,
     parts: d.parts ?? undefined,
@@ -571,6 +578,13 @@ export async function refreshSkills(): Promise<void> {
       included: e.included ?? undefined,
       own: e.own ?? undefined,
       available: e.available ?? undefined,
+      // A skill with a screen of its own (Network security).
+      bundled: e.bundled ?? undefined,
+      example_label: e.example_label ?? undefined,
+      never: e.never?.length ? e.never : undefined,
+      keeps: e.keeps ?? undefined,
+      removal: e.removal ?? undefined,
+      page: e.page ? { to: e.page, open_label: `Open ${e.name}` } : undefined,
     })),
     installedSkills: installed,
   });
@@ -916,9 +930,12 @@ export function watchAnswer(conversationId: string, question: string | null): ()
         // Before the first word of a long conversation on the processor (a slow computer, or
         // Compatibility mode): "Reading the conversation so far" (design 0.9.4, checklist 17).
         const preparing = phase === "preparing" && !text && provider === "local" && longHistory(s, conversationId);
+        // What the document step found is on screen before the first word (whole-library F3, F4).
+        const found = { knowledge: g.knowledge ?? existing?.knowledge, sources: g.sources ?? existing?.sources };
         const streaming: Message = existing
-          ? { ...existing, content: text || existing.content, status: "streaming", preparing }
+          ? { ...existing, ...found, content: text || existing.content, status: "streaming", preparing }
           : {
+              ...found,
               preparing,
               id: messageId,
               conversation_id: conversationId,

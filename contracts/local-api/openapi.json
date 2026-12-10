@@ -1,6 +1,48 @@
 {
   "components": {
     "schemas": {
+      "AccessOut": {
+        "properties": {
+          "rights": {
+            "enum": [
+              "read",
+              "change",
+              "full"
+            ],
+            "title": "Rights",
+            "type": "string"
+          },
+          "sid": {
+            "title": "Sid",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "sid",
+          "rights"
+        ],
+        "title": "AccessOut",
+        "type": "object"
+      },
+      "AddAnswerIn": {
+        "description": "Send an answer written from documents to another model too (true), or keep it back.",
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "title": "AddAnswerIn",
+        "type": "object"
+      },
       "AddFilesIn": {
         "description": "Files chosen in the system file dialog (or dropped on the page), each an absolute path.",
         "properties": {
@@ -21,7 +63,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 500,
+            "maxItems": 10000,
             "minItems": 1,
             "title": "Paths",
             "type": "array"
@@ -415,6 +457,63 @@
         "title": "CatalogueOut",
         "type": "object"
       },
+      "CheckOut": {
+        "description": "A check across many files: its progress (F11) and what it has found so far. ``paused``:\nit waits while an answer is being written.",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/aios_backend__apps__chat__schemas__FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "stopped",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "status",
+          "paused",
+          "done",
+          "total",
+          "findings",
+          "result"
+        ],
+        "title": "CheckOut",
+        "type": "object"
+      },
       "Checkpoint": {
         "properties": {
           "created_at": {
@@ -467,6 +566,67 @@
           "created_at"
         ],
         "title": "Checkpoint",
+        "type": "object"
+      },
+      "CollectionOut": {
+        "description": "A collection of My secure knowledge and whether Auto may use it (whole-library spec R11).",
+        "properties": {
+          "auto_use": {
+            "title": "Auto Use",
+            "type": "boolean"
+          },
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "name",
+          "documents",
+          "ready",
+          "auto_use"
+        ],
+        "title": "CollectionOut",
+        "type": "object"
+      },
+      "CollectionScopeIn": {
+        "description": "Leave a collection out of automatic use, or let Auto use it again. Chosen files still\nwork either way.",
+        "properties": {
+          "auto_use": {
+            "title": "Auto Use",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 260,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "auto_use"
+        ],
+        "title": "CollectionScopeIn",
         "type": "object"
       },
       "CompanyAi": {
@@ -596,6 +756,31 @@
         ],
         "title": "ComponentState",
         "type": "string"
+      },
+      "ConnectedOut": {
+        "properties": {
+          "more_remotes": {
+            "default": 0,
+            "title": "More Remotes",
+            "type": "integer"
+          },
+          "program": {
+            "$ref": "#/components/schemas/ProgramOut"
+          },
+          "remotes": {
+            "items": {
+              "$ref": "#/components/schemas/RemoteOut"
+            },
+            "title": "Remotes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "program",
+          "remotes"
+        ],
+        "title": "ConnectedOut",
+        "type": "object"
       },
       "ContinueIn": {
         "description": "Exactly one: the interrupted answer to continue, or the message that could not be sent.",
@@ -1585,6 +1770,53 @@
         "title": "Exchange",
         "type": "object"
       },
+      "ExplainingOut": {
+        "properties": {
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "text"
+        ],
+        "title": "ExplainingOut",
+        "type": "object"
+      },
+      "ExplanationOut": {
+        "properties": {
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "made_at": {
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "text",
+          "model_id",
+          "made_at"
+        ],
+        "title": "ExplanationOut",
+        "type": "object"
+      },
       "ExportIn": {
         "description": "``path``: where Electron main's save dialog says to write the ``.aiosproj`` file.",
         "properties": {
@@ -1703,6 +1935,86 @@
         "title": "FinishedText",
         "type": "object"
       },
+      "FirewallOut": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "domain",
+                    "private",
+                    "public"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "others": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Others"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/FirewallProfileOut"
+            },
+            "title": "Profiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "profiles",
+          "others"
+        ],
+        "title": "FirewallOut",
+        "type": "object"
+      },
+      "FirewallProfileOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "domain",
+              "private",
+              "public"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          }
+        },
+        "required": [
+          "kind",
+          "on"
+        ],
+        "title": "FirewallProfileOut",
+        "type": "object"
+      },
       "FolderFileOut": {
         "properties": {
           "already": {
@@ -1777,6 +2089,18 @@
             "title": "Generating",
             "type": "boolean"
           },
+          "knowledge": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge"
+          },
           "message_id": {
             "anyOf": [
               {
@@ -1819,6 +2143,13 @@
               }
             ],
             "title": "Provider"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
           },
           "text": {
             "anyOf": [
@@ -2285,6 +2616,30 @@
             "title": "Collection",
             "type": "string"
           },
+          "doc_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date"
+          },
+          "file_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Date"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2342,13 +2697,39 @@
             "title": "Size Bytes",
             "type": "integer"
           },
+          "stage": {
+            "default": "ready",
+            "enum": [
+              "waiting",
+              "reading",
+              "ready",
+              "summarised",
+              "read_in_full",
+              "failed"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
           "status": {
             "enum": [
+              "waiting",
+              "reading",
               "ready",
               "failed"
             ],
             "title": "Status",
             "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
@@ -2364,6 +2745,50 @@
           "problem"
         ],
         "title": "KnowledgeDocOut",
+        "type": "object"
+      },
+      "LibraryProgressOut": {
+        "description": "One bar for the whole library (F10): how many files are at each stage.",
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "read_in_full": {
+            "title": "Read In Full",
+            "type": "integer"
+          },
+          "reading": {
+            "title": "Reading",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          },
+          "summarised": {
+            "title": "Summarised",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "waiting",
+          "reading",
+          "ready",
+          "summarised",
+          "read_in_full",
+          "failed"
+        ],
+        "title": "LibraryProgressOut",
         "type": "object"
       },
       "Licence": {
@@ -2549,6 +2974,32 @@
           "uses"
         ],
         "title": "LinkedResourceOut",
+        "type": "object"
+      },
+      "ListeningOut": {
+        "properties": {
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "program": {
+            "$ref": "#/components/schemas/ProgramOut"
+          },
+          "scope": {
+            "enum": [
+              "this_computer",
+              "network"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "program",
+          "port",
+          "scope"
+        ],
+        "title": "ListeningOut",
         "type": "object"
       },
       "MaskChoiceIn": {
@@ -3551,6 +4002,18 @@
             "title": "Id",
             "type": "string"
           },
+          "knowledge": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge"
+          },
           "model_id": {
             "anyOf": [
               {
@@ -3600,6 +4063,13 @@
               }
             ],
             "title": "Sent As Is"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -3850,6 +4320,112 @@
         "title": "ModelStatus",
         "type": "object"
       },
+      "NetworkStateOut": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "boolean"
+          },
+          "explaining": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplainingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanations": {
+            "items": {
+              "$ref": "#/components/schemas/ExplanationOut"
+            },
+            "title": "Explanations",
+            "type": "array"
+          },
+          "failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed At"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/aios_backend__apps__network_security__schemas__FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "interval_s": {
+            "title": "Interval S",
+            "type": "integer"
+          },
+          "keep_days": {
+            "title": "Keep Days",
+            "type": "integer"
+          },
+          "last_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "recheck": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unseen": {
+            "title": "Unseen",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "added",
+          "on",
+          "running",
+          "last_check",
+          "findings",
+          "explanations",
+          "explaining",
+          "unseen",
+          "failed_at",
+          "recheck",
+          "interval_s",
+          "keep_days"
+        ],
+        "title": "NetworkStateOut",
+        "type": "object"
+      },
       "OpenIn": {
         "description": "The computer's languages as the window sees them, main first: used while none are\nchosen in Settings > Voice.",
         "properties": {
@@ -4006,6 +4582,65 @@
           "providers"
         ],
         "title": "PriceListOut",
+        "type": "object"
+      },
+      "ProgramOut": {
+        "properties": {
+          "first_seen": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own": {
+            "default": false,
+            "title": "Own",
+            "type": "boolean"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "publisher": {
+            "$ref": "#/components/schemas/PublisherOut"
+          },
+          "services": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Services",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "path",
+          "publisher"
+        ],
+        "title": "ProgramOut",
         "type": "object"
       },
       "ProjectCreate": {
@@ -4338,6 +4973,66 @@
         "title": "ProvidersStatus",
         "type": "object"
       },
+      "PublisherOut": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "status": {
+            "enum": [
+              "named",
+              "none",
+              "invalid",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "PublisherOut",
+        "type": "object"
+      },
+      "RecheckOut": {
+        "description": "The result of \"Check again\" on one finding.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "still",
+              "gone",
+              "failed"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "result",
+          "at"
+        ],
+        "title": "RecheckOut",
+        "type": "object"
+      },
       "Reclassify": {
         "properties": {
           "to": {
@@ -4495,6 +5190,19 @@
             "title": "Allowed",
             "type": "boolean"
           },
+          "collection": {
+            "anyOf": [
+              {
+                "maxLength": 260,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection"
+          },
           "knowledge_ids": {
             "anyOf": [
               {
@@ -4510,6 +5218,22 @@
             ],
             "title": "Knowledge Ids"
           },
+          "knowledge_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "chosen",
+                  "off"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Mode"
+          },
           "send_once": {
             "items": {
               "type": "string"
@@ -4520,6 +5244,33 @@
           }
         },
         "title": "RegenerateIn",
+        "type": "object"
+      },
+      "RemoteOut": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "place": {
+            "enum": [
+              "internet",
+              "local_network"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "address",
+          "port",
+          "place"
+        ],
+        "title": "RemoteOut",
         "type": "object"
       },
       "ResourceModelOut": {
@@ -4635,6 +5386,56 @@
         "title": "Restored",
         "type": "object"
       },
+      "RunningOut": {
+        "properties": {
+          "finding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Id"
+          },
+          "part": {
+            "enum": [
+              "connected",
+              "listening",
+              "firewall",
+              "sharing"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "enum": [
+                "connected",
+                "listening",
+                "firewall",
+                "sharing"
+              ],
+              "type": "string"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "started_at",
+          "part",
+          "parts"
+        ],
+        "title": "RunningOut",
+        "type": "object"
+      },
       "SearchHit": {
         "properties": {
           "conversation_id": {
@@ -4678,12 +5479,81 @@
         "title": "SearchHit",
         "type": "object"
       },
+      "SearchModelOut": {
+        "description": "The search model of the meaning index (whole-library spec B5, R10): installed or not,\nits download, and how many passages have their vector.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "indexed": {
+            "default": 0,
+            "title": "Indexed",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "passages": {
+            "default": 0,
+            "title": "Passages",
+            "type": "integer"
+          },
+          "received_bytes": {
+            "title": "Received Bytes",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "installed",
+              "downloading",
+              "failed",
+              "not_installed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "received_bytes",
+          "total_bytes",
+          "model"
+        ],
+        "title": "SearchModelOut",
+        "type": "object"
+      },
       "SendIn": {
         "properties": {
           "allowed": {
             "default": false,
             "title": "Allowed",
             "type": "boolean"
+          },
+          "collection": {
+            "anyOf": [
+              {
+                "maxLength": 260,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection"
           },
           "knowledge_ids": {
             "items": {
@@ -4692,6 +5562,22 @@
             "maxItems": 50,
             "title": "Knowledge Ids",
             "type": "array"
+          },
+          "knowledge_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "chosen",
+                  "off"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Mode"
           },
           "send_once": {
             "items": {
@@ -4745,6 +5631,11 @@
               }
             ],
             "title": "Default Model Id"
+          },
+          "knowledge_auto": {
+            "default": true,
+            "title": "Knowledge Auto",
+            "type": "boolean"
           },
           "last_catalogue_check": {
             "anyOf": [
@@ -4849,6 +5740,17 @@
               }
             ],
             "title": "Default Model Id"
+          },
+          "knowledge_auto": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Auto"
           },
           "safe_mode_cpu": {
             "anyOf": [
@@ -5035,11 +5937,71 @@
         "title": "SetupStatus",
         "type": "object"
       },
+      "ShareOut": {
+        "properties": {
+          "file_access": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AccessOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Access"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "share_access": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AccessOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Access"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "share_access",
+          "file_access"
+        ],
+        "title": "ShareOut",
+        "type": "object"
+      },
       "SkillEntryOut": {
         "properties": {
           "available": {
             "default": true,
             "title": "Available",
+            "type": "boolean"
+          },
+          "bundled": {
+            "default": false,
+            "title": "Bundled",
             "type": "boolean"
           },
           "category": {
@@ -5054,6 +6016,17 @@
             "title": "Example",
             "type": "string"
           },
+          "example_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example Label"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5062,6 +6035,17 @@
             "default": false,
             "title": "Included",
             "type": "boolean"
+          },
+          "keeps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keeps"
           },
           "licence": {
             "title": "Licence",
@@ -5075,6 +6059,14 @@
             "title": "Name",
             "type": "string"
           },
+          "never": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Never",
+            "type": "array"
+          },
           "open_source": {
             "title": "Open Source",
             "type": "boolean"
@@ -5084,9 +6076,31 @@
             "title": "Own",
             "type": "boolean"
           },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
           "publisher": {
             "title": "Publisher",
             "type": "string"
+          },
+          "removal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removal"
           },
           "size_bytes": {
             "title": "Size Bytes",
@@ -5183,6 +6197,132 @@
           "installed"
         ],
         "title": "SkillsOut",
+        "type": "object"
+      },
+      "SnapshotOut": {
+        "description": "Everything the last finished check read, whether or not it led to a finding.",
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "connected": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectedOut"
+            },
+            "title": "Connected",
+            "type": "array"
+          },
+          "firewall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirewallOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "listening": {
+            "items": {
+              "$ref": "#/components/schemas/ListeningOut"
+            },
+            "title": "Listening",
+            "type": "array"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ShareOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "unchecked": {
+            "items": {
+              "$ref": "#/components/schemas/UncheckedOut"
+            },
+            "title": "Unchecked",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked_at",
+          "connected",
+          "listening",
+          "firewall",
+          "shares",
+          "unchecked"
+        ],
+        "title": "SnapshotOut",
+        "type": "object"
+      },
+      "SourceOut": {
+        "description": "A passage an answer was written from (whole-library spec F5, R5): the file and the place,\nand the passage itself, so a click can open it.",
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "date_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Kind"
+          },
+          "doc_id": {
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "n",
+          "doc_id",
+          "name",
+          "page",
+          "place",
+          "text"
+        ],
+        "title": "SourceOut",
         "type": "object"
       },
       "StoreCreated": {
@@ -5451,6 +6591,48 @@
           }
         },
         "title": "TakeIn",
+        "type": "object"
+      },
+      "UncheckedOut": {
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "part": {
+            "enum": [
+              "connected",
+              "listening",
+              "firewall",
+              "sharing"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "needs_administrator",
+              "access_denied",
+              "not_this_os",
+              "timeout",
+              "failed"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "reason"
+        ],
+        "title": "UncheckedOut",
         "type": "object"
       },
       "UpdateAvailable": {
@@ -5738,6 +6920,46 @@
         "title": "WriterSummary",
         "type": "object"
       },
+      "aios_backend__apps__chat__schemas__CheckIn": {
+        "description": "Check every matching file for the question an answer was written for (F11): the answer\nthat offered it (``offer_check`` in its ``knowledge``).",
+        "properties": {
+          "message_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Message Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "title": "CheckIn",
+        "type": "object"
+      },
+      "aios_backend__apps__chat__schemas__FindingOut": {
+        "description": "What the local model found in one file, with the file as its source.",
+        "properties": {
+          "doc_id": {
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc_id",
+          "name",
+          "text"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
       "aios_backend__apps__models__schemas__ImportIn": {
         "description": "``path``: the .gguf file the user picked. ``entry_id``: the entry they chose it for.",
         "properties": {
@@ -5764,6 +6986,132 @@
           "path"
         ],
         "title": "ImportIn",
+        "type": "object"
+      },
+      "aios_backend__apps__network_security__schemas__CheckIn": {
+        "description": "``finding_id``: \"Check again\" on that finding (a whole check, then its result).",
+        "properties": {
+          "finding_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Id"
+          }
+        },
+        "title": "CheckIn",
+        "type": "object"
+      },
+      "aios_backend__apps__network_security__schemas__FindingOut": {
+        "properties": {
+          "firewall": {
+            "anyOf": [
+              {
+                "enum": [
+                  "domain",
+                  "private",
+                  "public"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firewall"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "unsigned_program_connected",
+              "listening_on_network",
+              "firewall_off",
+              "share_new",
+              "share_unchecked"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "enum": [
+              "new",
+              "changed",
+              "listening",
+              "firewall_off",
+              "unchecked"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "others_unknown": {
+            "default": false,
+            "title": "Others Unknown",
+            "type": "boolean"
+          },
+          "ports": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ports",
+            "type": "array"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgramOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remotes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RemoteOut"
+            },
+            "title": "Remotes",
+            "type": "array"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShareOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "first_seen",
+          "last_seen"
+        ],
+        "title": "FindingOut",
         "type": "object"
       },
       "aios_backend__apps__projects__schemas__ImportIn": {
@@ -5983,6 +7331,153 @@
           }
         },
         "summary": "Rename, archive or change model",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/conversations/{conversation_id}/checks": {
+      "get": {
+        "operationId": "list_checks_conversations__conversation_id__checks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CheckOut"
+                  },
+                  "title": "Response List Checks Conversations  Conversation Id  Checks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Checks across many files: progress and what each found",
+        "tags": [
+          "chat"
+        ]
+      },
+      "post": {
+        "operationId": "start_check_conversations__conversation_id__checks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aios_backend__apps__chat__schemas__CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check every matching file for a question across many files, in the background",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/conversations/{conversation_id}/checks/{check_id}/stop": {
+      "post": {
+        "operationId": "stop_check_conversations__conversation_id__checks__check_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop a check; what it found is kept",
         "tags": [
           "chat"
         ]
@@ -6318,6 +7813,67 @@
           }
         },
         "summary": "Send a message; the answer streams as Server-Sent Events",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/conversations/{conversation_id}/messages/{message_id}/added": {
+      "put": {
+        "operationId": "add_answer_conversations__conversation_id__messages__message_id__added_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send an answer written from documents to another model too, or keep it back",
         "tags": [
           "chat"
         ]
@@ -7121,7 +8677,77 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Copy files in and read them; originals are never changed",
+        "summary": "Copy files in to be read; originals are never changed",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/collections": {
+      "get": {
+        "operationId": "collections_knowledge_collections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionOut"
+                  },
+                  "title": "Response Collections Knowledge Collections Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Collections, and whether Auto may use each",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/collections/auto": {
+      "put": {
+        "operationId": "set_auto_use_knowledge_collections_auto_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionScopeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionOut"
+                  },
+                  "title": "Response Set Auto Use Knowledge Collections Auto Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leave a collection out of automatic use, or use it again",
         "tags": [
           "knowledge"
         ]
@@ -7208,6 +8834,69 @@
           }
         },
         "summary": "What adding a folder would copy; adds nothing",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/progress": {
+      "get": {
+        "operationId": "progress_knowledge_progress_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryProgressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "How many files are at each stage (one bar)",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/search-model": {
+      "get": {
+        "operationId": "search_model_knowledge_search_model_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The search model and the meaning index",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/search-model/download": {
+      "post": {
+        "operationId": "download_search_model_knowledge_search_model_download_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Download the pinned search model (about 124 MB) through the network door",
         "tags": [
           "knowledge"
         ]
@@ -8105,6 +9794,138 @@
         "summary": "One installed model with its verification checks",
         "tags": [
           "models"
+        ]
+      }
+    },
+    "/network-security": {
+      "get": {
+        "operationId": "get_state_network_security_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The last check, the findings kept, a check under way",
+        "tags": [
+          "network-security"
+        ]
+      }
+    },
+    "/network-security/check": {
+      "post": {
+        "operationId": "check_network_security_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aios_backend__apps__network_security__schemas__CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check now, or check one finding again",
+        "tags": [
+          "network-security"
+        ]
+      }
+    },
+    "/network-security/findings": {
+      "delete": {
+        "operationId": "delete_findings_network_security_findings_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete every finding and explanation kept; the next check starts from nothing",
+        "tags": [
+          "network-security"
+        ]
+      }
+    },
+    "/network-security/findings/{finding_id}/explain": {
+      "post": {
+        "operationId": "explain_network_security_findings__finding_id__explain_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explain a finding with the AI model on this computer; not a conversation",
+        "tags": [
+          "network-security"
+        ]
+      }
+    },
+    "/network-security/seen": {
+      "post": {
+        "operationId": "seen_network_security_seen_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The screen was opened: what is new is no longer marked in the menu",
+        "tags": [
+          "network-security"
         ]
       }
     },

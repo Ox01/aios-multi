@@ -128,3 +128,17 @@ app.on("window-all-closed", async () => {
   await stopBackend();
   app.quit();
 });
+
+// Quitting from the menu (Cmd+Q on macOS) or through app.quit() does not close the windows
+// first, so window-all-closed never runs: the backend is stopped here as well, and the app waits
+// for it, so nothing the backend started outlives the app (no kill-on-close job on POSIX yet).
+let backendStopped = false;
+app.on("will-quit", (event) => {
+  if (backendStopped) return;
+  event.preventDefault();
+  quitting = true;
+  void stopBackend().finally(() => {
+    backendStopped = true;
+    app.quit();
+  });
+});

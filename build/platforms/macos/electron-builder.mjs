@@ -17,7 +17,7 @@ export default function macos({ target }) {
       icon: "../../build/icons/icon.icns",
       category: "public.app-category.productivity",
       // Oldest macOS AIOS runs on (ADR 0018, D7), the same as the engines' deployment target
-      // (build/engines/build.py). macOS refuses to open the app on anything older.
+      // (DEPLOYMENT_TARGET in settings.py). macOS refuses to open the app on anything older.
       minimumSystemVersion: "15.0",
       // No signing identity (D2: none while AIOS is developed); afterPack signs ad hoc instead.
       // The hardened runtime and its entitlements are prepared for when signing comes.

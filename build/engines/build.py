@@ -37,34 +37,11 @@ import targets  # noqa: E402  # build/targets.py, loaded by path (ADR 0018)
 # Flags for every engine. OpenMP off: ggml's own thread pool, no extra runtime library to ship.
 COMMON_FLAGS = ("-DCMAKE_BUILD_TYPE=Release", "-DGGML_NATIVE=OFF", "-DGGML_OPENMP=OFF")
 
-# Windows: Clang as upstream's Windows release (MSVC builds of the CPU kernels are slower).
-# Backend DLLs plus every x64 CPU variant, picked at runtime: one build for any CPU.
-WINDOWS_FLAGS = (
-    "-DGGML_BACKEND_DL=ON",
-    "-DGGML_CPU_ALL_VARIANTS=ON",
-    # Clang 22 (Visual Studio 2026) makes incompatible-pointer-types an error; the pinned ggml
-    # source passes block pointers where a char pointer is declared (quants.c), which older Clang
-    # only warns about. Same code is generated either way.
-    "-DCMAKE_C_FLAGS=-Wno-error=incompatible-pointer-types",
-    # Some runner images have a Visual Studio C++ library newer than the LLVM on PATH accepts
-    # (STL1000: "expected Clang 22 or newer"). Microsoft's documented switch skips that version
-    # check only; the same Clang built and passed before the image update.
-    "-DCMAKE_CXX_FLAGS=-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
-)
-
 GPU_FLAGS = {
     "vulkan": ("-DGGML_VULKAN=ON",),
     # The Metal shaders are compiled into the library, so no .metal file has to ship next to it.
     "metal": ("-DGGML_METAL=ON", "-DGGML_METAL_EMBED_LIBRARY=ON"),
 }
-
-# macOS and Linux: the program finds its libraries next to itself, wherever it is installed
-# (CMake's default build rpath is the absolute build folder, which does not exist after install).
-POSIX_RPATH = {"macos": "@loader_path", "linux": "$ORIGIN"}
-
-# Oldest macOS the engines run on: AIOS's minimum, macOS 15 Sequoia (ADR 0018, D7). Without it they
-# would require the build machine's macOS.
-MACOS_DEPLOYMENT_TARGET = "15.0"
 
 
 @dataclass(frozen=True)
@@ -185,19 +162,10 @@ def remove_tree(path: Path) -> None:
 
 
 def cmake_flags(engine: Engine, target: targets.Target, src: Path, variant: str) -> list[str]:
+    """Flags for every engine, the engine's own, the OS's (build/platforms/<os>/settings.py),
+    then the variant's."""
     flags = [*COMMON_FLAGS, *engine.flags]
-    if target.platform == "windows":
-        flags += [f"-DCMAKE_TOOLCHAIN_FILE={src / 'cmake' / 'x64-windows-llvm.cmake'}"]
-        flags += WINDOWS_FLAGS
-    if target.platform in POSIX_RPATH:
-        flags += [
-            "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
-            f"-DCMAKE_INSTALL_RPATH={POSIX_RPATH[target.platform]}",
-        ]
-    if target.platform == "macos":
-        flags += [f"-DCMAKE_OSX_DEPLOYMENT_TARGET={MACOS_DEPLOYMENT_TARGET}"]
-        if variant == "cpu":
-            flags.append("-DGGML_METAL=OFF")  # upstream turns Metal on by default on macOS
+    flags += targets.platform_settings(target).engine_cmake_flags(src, variant)
     if variant != "cpu":
         if variant not in GPU_FLAGS:
             raise SystemExit(f"the {variant} variant cannot be built yet")
@@ -215,16 +183,8 @@ def build(engine: Engine, target: targets.Target, src: Path, variant: str) -> Pa
 
 
 def shipped_files(engine: Engine, target: targets.Target, bin_dir: Path) -> list[Path]:
-    if target.platform == "windows":
-        files = [bin_dir / f"{engine.program}.exe", *bin_dir.glob("*.dll")]
-        # App-local Visual C++ runtime, so a clean Windows install needs no redistributable (the
-        # ready-made upstream whisper build failed there with 0xC0000135, ADR 0016 spike).
-        redist = Path(os.environ.get("VCToolsRedistDir", "")) / "x64"
-        crt = sorted(redist.glob("Microsoft.VC*.CRT"))
-        if not crt:
-            raise SystemExit("Visual C++ runtime not found: run from a VS x64 developer shell")
-        return files + sorted(crt[0].glob("*.dll"))
-    return [bin_dir / engine.program, *bin_dir.glob("*.so*"), *bin_dir.glob("*.dylib")]
+    """The program and the libraries it needs, as the OS's settings name them."""
+    return targets.platform_settings(target).engine_files(engine.program, bin_dir)
 
 
 def collect(

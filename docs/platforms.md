@@ -98,7 +98,9 @@ card and system memory are one budget there.
 4. **UI:** add `apps/ui/src/lib/platform/<os>.ts` (the OS's `PlatformText`) and register it in
    `PLATFORM_TEXT`. The browser preview shows it with `?platform=<id>`.
 5. **Build:**
-   - `build/engines/build.py`: the OS's CMake flags and shipped files, and any new GPU variant;
+   - `build/platforms/<os>/settings.py`: the OS's engine CMake flags and shipped files, its
+     program suffix and, once it ships, the probes of the backend smoke test (the shared tools
+     load it and never check the OS); a new GPU variant goes in `build/engines/build.py`;
    - `build/sqlcipher/pin.json` (with `services/backend/pyproject.toml` and `uv.lock`): the
      SQLCipher build for each target; `ships: true` and its `cipher_version` before it ships;
    - `build/platforms/<os>/electron-builder.mjs`: installer, icons and signing, merged by

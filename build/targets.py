@@ -14,11 +14,14 @@ Other tools load this file by path (``build/`` is not a package):
 """
 
 import argparse
+import importlib.util
 import json
 import platform
 import sys
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
+from types import ModuleType
 
 FILE = Path(__file__).with_name("targets.json")
 
@@ -107,6 +110,23 @@ def host_target() -> Target:
     return found
 
 
+@cache
+def _settings(platform_name: str) -> ModuleType:
+    path = FILE.parent / "platforms" / platform_name / "settings.py"
+    spec = importlib.util.spec_from_file_location(f"aios_build_{platform_name}_settings", path)
+    if spec is None or spec.loader is None or not path.is_file():
+        raise UnknownTarget(f"no build settings for {platform_name} ({path})")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def platform_settings(target: Target) -> ModuleType:
+    """The target's OS build settings, build/platforms/<platform>/settings.py: everything the
+    shared build tools need to know about that OS (ADR 0018), so they never check the OS."""
+    return _settings(target.platform)
+
+
 def github_outputs(target: Target) -> dict[str, str]:
     """What a CI job needs to know about a target, as GitHub Actions step outputs."""
     return {
@@ -115,7 +135,7 @@ def github_outputs(target: Target) -> dict[str, str]:
         "runner": target.runner,
         "variants": json.dumps(list(target.engines.variants)),
         "gpu": target.engines.gpu or "cpu",
-        "exe_suffix": ".exe" if target.platform == "windows" else "",
+        "exe_suffix": platform_settings(target).EXE_SUFFIX,
         "shipped": json.dumps(target.shipped),
     }
 

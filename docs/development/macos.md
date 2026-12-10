@@ -103,8 +103,26 @@ codesign --force --deep --sign - /Applications/AIOS.app
 
 The evidence verifier ships inside the app: `/Applications/AIOS.app/Contents/Resources/verifier/aios-verify.sh export.zip`.
 
+### Keychain password prompts
+
+A test build asks for your login password when it reads its keys from the Keychain. Expect a
+prompt from `backend` and one from `evidence-writer`, for each key they use. Choose **Always
+Allow** on each: that build then reads its keys without asking again.
+
+Why: every Keychain item lists the programs that may read it, and macOS names a program by its
+code signature. A test build has no Developer ID signature (ADR 0018, D2), so macOS can only
+remember the exact build. Two programs read the same keys: the backend creates them, and the
+evidence writer, a separate program (SR-04), reads its signing key too. Every new build is a
+new program to macOS, so the prompts come back after each update.
+
+The fix is Developer ID signing (D2): items are then created for every AIOS program signed by
+the same team, and no prompt appears, also after updates. Until then the prompts are expected.
+To start again from nothing, delete `~/Library/Application Support/AIOS` and the `AIOS` items in
+Keychain Access.
+
 ## What is not there yet
 
-- Signing and notarisation, and with them auto-update: not while AIOS is developed (ADR 0018, D2).
+- Signing and notarisation, and with them auto-update and a Keychain without password prompts:
+  not while AIOS is developed (ADR 0018, D2).
 - Engines that die with the backend when it is killed outright (ADR 0018, D1).
 - Removing data on uninstall and the offline model package next to the installer (ADR 0018, D4).

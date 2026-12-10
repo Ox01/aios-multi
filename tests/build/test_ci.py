@@ -74,6 +74,8 @@ def test_github_outputs(targets: ModuleType) -> None:
     outputs = targets.github_outputs(targets.by_id("win-x64"))
     assert outputs["runner"] == "windows-latest"
     assert outputs["exe_suffix"] == ".exe"
+    assert outputs["sign"] == "azure"
+    assert targets.github_outputs(targets.by_id("macos-arm64"))["sign"] == ""
     assert json.loads(outputs["variants"]) == ["cpu", "vulkan"]
     assert outputs["gpu"] == "vulkan"
     assert targets.github_outputs(targets.by_id("macos-arm64"))["gpu"] == "metal"
@@ -88,3 +90,14 @@ def test_macos_ci_is_its_own_workflow_and_ci_ignores_labels(targets: ModuleType)
         "macos-arm64",
         "package",
     ) in target_jobs()
+
+
+def test_release_builds_with_the_same_workflows_as_ci() -> None:
+    """release.yml reuses engines.yml and package.yml (with signing on), so a release is built
+    and tested exactly as CI builds it, and never by a copy of its own (ADR 0018)."""
+    release = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
+    assert "uses: ./.github/workflows/engines.yml" in release
+    assert re.search(r"uses: ./.github/workflows/package.yml\n\s+with: \{[^}]*sign: true", release)
+    assert "secrets: inherit" in release
+    for own_build in ("build/engines/build.py", "build:llama", "build:whisper", "pyinstaller"):
+        assert own_build not in release, own_build

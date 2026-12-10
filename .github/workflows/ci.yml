@@ -123,6 +123,45 @@ jobs:
       target: linux-x64
       package: false                             # backend build and smoke test only, until Linux has packaging
 
+  # Packages made on one OS open on another (ADR 0018): each OS makes a backup and a Project
+  # Package (services/backend/tests/test_cross_os.py), then each opens the others'. macOS joins in
+  # macos.yml.
+  cross-os-make:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { node: "false" }
+      - working-directory: services/backend
+        env: { AIOS_CROSS_OS_OUT: "${{ runner.temp }}/cross-os/${{ runner.os }}" }
+        run: uv run pytest -v tests/test_cross_os.py -k made_here
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-os-${{ runner.os }}
+          path: ${{ runner.temp }}/cross-os
+          retention-days: 3
+
+  cross-os:
+    needs: cross-os-make
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { node: "false" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: cross-os-*, path: "${{ runner.temp }}/cross-os", merge-multiple: true }
+      - working-directory: services/backend
+        env: { AIOS_CROSS_OS_IN: "${{ runner.temp }}/cross-os" }
+        run: uv run pytest -v tests/test_cross_os.py -k other_operating_systems
+
   audit:
     runs-on: ubuntu-latest
     steps:

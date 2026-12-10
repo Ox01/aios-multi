@@ -109,7 +109,9 @@ card and system memory are one budget there.
 6. **CI:** add the target's `engines` and `package` jobs to `ci.yml`, and its runner to the
    `py-unit`, `ts-unit` and `e2e` matrices. Where its runners are scarce, give it a workflow of
    its own instead, as `macos.yml` does: one job for those suites, and on pull requests only
-   with a label (`ci:macos`). Signing and notarisation go in `release.yml`.
+   with a label (`ci:macos`). Add the OS to the `cross-os` jobs too, so a backup and a Project
+   Package made there open on every other OS and the reverse (`tests/test_cross_os.py`). Signing
+   and notarisation go in `release.yml`.
 7. **Security review:** the key store, file permissions on the data folder, and the threat-model
    limits shown in Settings > About (CODEOWNERS covers all three layers and `build/`).
 8. **Ship:** set `shipped = True` in both code layers and in `build/targets.json` (tests check

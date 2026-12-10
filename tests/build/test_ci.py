@@ -14,10 +14,14 @@ from types import ModuleType
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-CI = (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8")
+WORKFLOWS = ROOT / ".github" / "workflows"
+CI = (WORKFLOWS / "ci.yml").read_text("utf-8")
+# Every workflow that runs per-target jobs (macOS runs in its own workflow, ADR 0018).
+TARGET_WORKFLOWS = CI + (WORKFLOWS / "macos.yml").read_text("utf-8")
 RULESET = json.loads((ROOT / "tools" / "github" / "main-ruleset.json").read_text("utf-8"))
 JOB = re.compile(
-    r"^  [\w-]+:\n    name: (\S+) (engines|package)\n    (?:needs: .*\n    )?uses: (\S+)", re.M
+    r"^  [\w-]+:\n    name: (\S+) (engines|package)\n    (?:needs: .*\n    )?(?:if: .*\n    )?uses: (\S+)",
+    re.M,
 )
 
 
@@ -33,7 +37,7 @@ def targets() -> ModuleType:
 
 def target_jobs() -> set[tuple[str, str]]:
     found = set()
-    for target, kind, uses in JOB.findall(CI):
+    for target, kind, uses in JOB.findall(TARGET_WORKFLOWS):
         assert uses == f"./.github/workflows/{kind}.yml", (target, kind, uses)
         found.add((target, kind))
     return found
@@ -76,6 +80,16 @@ def test_github_outputs(targets: ModuleType) -> None:
     assert outputs["gpu"] == "vulkan"
     assert targets.github_outputs(targets.by_id("macos-arm64"))["gpu"] == "metal"
     assert targets.github_outputs(targets.by_id("linux-x64"))["exe_suffix"] == ""
+
+
+def test_macos_ci_is_its_own_workflow_and_ci_ignores_labels(targets: ModuleType) -> None:
+    """Labelling a pull request must not restart ci.yml (ADR 0018): only macos.yml listens."""
+    assert not re.search(r"types: \[.*\blabeled\b", CI)  # ci.yml does not run on labelling
+    assert not re.search(r"runs-on: macos", CI)  # and runs nothing on macOS
+    assert ("macos-arm64", "engines") in target_jobs() and (
+        "macos-arm64",
+        "package",
+    ) in target_jobs()
 
 
 def test_release_builds_with_the_same_workflows_as_ci() -> None:

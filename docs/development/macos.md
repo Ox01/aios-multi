@@ -3,8 +3,9 @@
 macOS on Apple silicon is a build target (`macos-arm64` in `build/targets.json`) that is being
 ported ([ADR 0018](../adr/0018-build-targets.md)) and does not ship yet. It needs **macOS 15
 (Sequoia) or later** on an Apple silicon Mac (ADR 0018, D7); Intel Macs are not supported. Development and the tests
-run here: CI runs the Python, TypeScript and end-to-end suites on a macOS runner (on `main`, nightly,
-and on pull requests labelled `ci:macos`, since GitHub's macOS runners are scarce). The desktop app
+run here: CI runs the Python, TypeScript and end-to-end suites on a macOS runner
+(`.github/workflows/macos.yml`: on `main`, nightly, and on pull requests labelled `ci:macos`, since
+GitHub's macOS runners are scarce). The desktop app
 runs on the development fallback platform until the macOS platform layer lands, and there is no
 installer yet.
 
@@ -76,8 +77,9 @@ profiles run. The browser preview shows the macOS wording with `?platform=macos`
 ## 4. A test build of the app
 
 macOS does not ship yet, so a packaged app is a **test build**: it says so at every start and
-must not be used with real data. It is unsigned: there is no signing while AIOS is developed
-(ADR 0018, D2), so it does not update itself. macOS will not open it on a version older than 15.
+must not be used with real data. It has no Developer ID signature while AIOS is developed (ADR
+0018, D2), only an ad-hoc one (`build/platforms/macos/adhoc-sign.mjs`, checked in CI), so it does
+not update itself. macOS will not open it on a version older than 15.
 
 On a Mac with the tools above:
 
@@ -87,24 +89,39 @@ pnpm package:mac     # engines (cpu, metal), backend, UI, then apps/desktop/rele
 
 CI builds the same as the `aios-macos-arm64-unsigned` artefact of the `macos-arm64 package` job.
 
-To open it: open the disk image, drag AIOS to Applications, then clear the download quarantine
-that macOS puts on unsigned apps:
+To open it: open the disk image and drag AIOS to Applications. The first time, macOS says it
+could not verify the app: open System Settings > Privacy & Security and choose Open Anyway. Or
+clear the download quarantine instead:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/AIOS.app
 ```
 
-If macOS still refuses to open it ("damaged"), give it an ad-hoc signature first (untested guess,
-needed if the build's own ad-hoc signatures did not survive packaging):
-
-```bash
-codesign --force --deep --sign - /Applications/AIOS.app
-```
+"AIOS is damaged" means the app's signature is broken. CI checks the signature of every build,
+so this should not happen with a build from CI.
 
 The evidence verifier ships inside the app: `/Applications/AIOS.app/Contents/Resources/verifier/aios-verify.sh export.zip`.
 
+### Keychain password prompts
+
+A test build asks for your login password when it reads its keys from the Keychain. Expect a
+prompt from `backend` and one from `evidence-writer`, for each key they use. Choose **Always
+Allow** on each: that build then reads its keys without asking again.
+
+Why: every Keychain item lists the programs that may read it, and macOS names a program by its
+code signature. A test build has no Developer ID signature (ADR 0018, D2), so macOS can only
+remember the exact build. Two programs read the same keys: the backend creates them, and the
+evidence writer, a separate program (SR-04), reads its signing key too. Every new build is a
+new program to macOS, so the prompts come back after each update.
+
+The fix is Developer ID signing (D2): items are then created for every AIOS program signed by
+the same team, and no prompt appears, also after updates. Until then the prompts are expected.
+To start again from nothing, delete `~/Library/Application Support/AIOS` and the `AIOS` items in
+Keychain Access.
+
 ## What is not there yet
 
-- Signing and notarisation, and with them auto-update: not while AIOS is developed (ADR 0018, D2).
+- Signing and notarisation, and with them auto-update and a Keychain without password prompts:
+  not while AIOS is developed (ADR 0018, D2).
 - Engines that die with the backend when it is killed outright (ADR 0018, D1).
 - Removing data on uninstall and the offline model package next to the installer (ADR 0018, D4).

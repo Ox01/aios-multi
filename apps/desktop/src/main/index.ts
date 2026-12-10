@@ -8,6 +8,7 @@ import { initUpdater } from "./updater.js";
 import { configureLogFile, log } from "./logging.js";
 import { disableBackgroundNetworking } from "./chromium.js";
 import { isTestBuild, TEST_BUILD_NOTICE } from "./testBuild.js";
+import { stopBackendBeforeQuit } from "./quit.js";
 
 // Before anything else: no Chromium traffic of its own (C-01, AC-21).
 disableBackgroundNetworking(app.commandLine);
@@ -128,3 +129,17 @@ app.on("window-all-closed", async () => {
   await stopBackend();
   app.quit();
 });
+
+// Quitting from the menu (Cmd+Q on macOS) or through app.quit() does not close the windows
+// first, so window-all-closed never runs: the backend is stopped here as well, and the app waits
+// for it, so nothing the backend started outlives the app (no kill-on-close job on POSIX yet).
+app.on(
+  "will-quit",
+  stopBackendBeforeQuit({
+    stopBackend,
+    markQuitting: () => {
+      quitting = true;
+    },
+    quit: () => app.quit(),
+  }),
+);

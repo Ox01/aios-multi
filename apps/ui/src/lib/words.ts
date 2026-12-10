@@ -120,6 +120,19 @@ export function onGpuBuild(build: EngineBuild | null | undefined): boolean {
   return build != null && build !== 'cpu'
 }
 
+/** A graphics card's own memory as the screens show it. A graphics processor that shares the
+ * system memory (Apple silicon) has none of its own, so it says so instead of "0 GB". */
+export function graphicsMemoryWords(hw: Hardware): string {
+  if (!hw.gpu) return 'None'
+  return hw.unified_memory ? 'Shared with the processor' : `${hw.gpu.vram_gb} GB`
+}
+
+/** ", and 8 GB on the graphics card" after the system memory when a model does not fit; nothing
+ * when the graphics processor shares the system memory or has no memory of its own. */
+export function graphicsMemoryClause(hw: Hardware): string {
+  return hw.gpu && !hw.unified_memory && hw.gpu.vram_gb > 0 ? `, and ${hw.gpu.vram_gb} GB on the graphics card` : ''
+}
+
 /** The name of a GPU build as the screens show it: "Metal" on macOS, otherwise "Vulkan". */
 export function gpuBuildName(build: EngineBuild | null | undefined): string {
   return build === 'metal' ? 'Metal' : 'Vulkan'

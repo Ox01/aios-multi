@@ -3,28 +3,41 @@ import type { ChildProcess } from "node:child_process";
 /** How long the backend gets to stop on SIGTERM before its process group is killed. */
 export const STOP_GRACE_MS = 5_000;
 
+/** How often a stop checks whether the backend's process group is gone. */
+const POLL_MS = 50;
+
+function signal(group: number, sig: NodeJS.Signals | 0): boolean {
+  try {
+    process.kill(group, sig);
+    return true;
+  } catch {
+    return false; // no process is left in the group
+  }
+}
+
 /**
  * What macOS and Linux share (ADR 0018): the backend runs in its own process group (it is spawned
  * detached), so stopping it signals the whole group, including the Python interpreter the dev
- * launcher starts and any child the backend left behind. SIGTERM first, then SIGKILL after a grace
- * period if anything in the group is still there.
+ * launcher starts and the engines and evidence writer the backend started. SIGTERM first; the
+ * promise settles once nothing in the group is left, and whatever is still there after the grace
+ * period gets SIGKILL. The group is watched, not the backend alone: a child can outlive it.
+ * Callers wait for it before the app exits, since there is no kill-on-close job on POSIX yet
+ * (IPC-50, ADR 0018 D1).
  */
-export function stopProcessGroup(child: ChildProcess, graceMs = STOP_GRACE_MS): void {
-  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+export async function stopProcessGroup(child: ChildProcess, graceMs = STOP_GRACE_MS): Promise<void> {
+  if (child.pid === undefined) return;
   const group = -child.pid;
-  try {
-    process.kill(group, "SIGTERM");
-  } catch {
-    child.kill(); // not a group leader (started without detached): the process alone
+  if (!signal(group, "SIGTERM")) {
+    // Not a group leader (started without detached), or the group is already gone.
+    if (child.exitCode === null && child.signalCode === null) child.kill();
     return;
   }
-  const timer = setTimeout(() => {
-    try {
-      process.kill(group, "SIGKILL");
-    } catch {
-      // the group is already gone
+  const deadline = Date.now() + graceMs;
+  while (signal(group, 0)) {
+    if (Date.now() >= deadline) {
+      signal(group, "SIGKILL");
+      return;
     }
-  }, graceMs);
-  timer.unref();
-  child.once("exit", () => clearTimeout(timer));
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
 }

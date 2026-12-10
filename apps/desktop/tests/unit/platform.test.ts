@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({}));
 
 const SRC = path.join(import.meta.dirname, "../../src");
-const PLATFORM_DIR = path.join(SRC, "main", "platform");
+// The folder, with its separator: src/main/platformUtils.ts is not inside src/main/platform/.
+const PLATFORM_DIR = path.join(SRC, "main", "platform") + path.sep;
 // Reading the OS or naming Windows-only programs and variables belongs in src/main/platform/.
 const OS_SPECIFIC =
   /process\.platform|\.exe\b|SystemRoot|LOCALAPPDATA|taskkill|Scripts["/\\]|darwin|Contents\/|\/Library\/|process\.kill\(-|SIGKILL/;
@@ -42,6 +43,11 @@ describe("platform layer", () => {
           .map(([, n]) => `${path.relative(SRC, f)}:${n}`),
       );
     expect(offenders).toEqual([]);
+  });
+
+  it("counts only files inside src/main/platform/ as the platform layer", () => {
+    expect(path.join(SRC, "main", "platform", "macos.ts").startsWith(PLATFORM_DIR)).toBe(true);
+    expect(path.join(SRC, "main", "platformUtils.ts").startsWith(PLATFORM_DIR)).toBe(false);
   });
 });
 

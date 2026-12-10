@@ -107,9 +107,9 @@ card and system memory are one budget there.
      `apps/desktop/electron-builder.config.mjs`;
    - root `package.json`: a `package:<os>` script.
 6. **CI:** add the target's `engines` and `package` jobs to `ci.yml`, and its runner to the
-   `py-unit`, `ts-unit` and `e2e` matrices (or, where its runners are scarce, one job that runs
-   those suites, as `macos-checks` does, and on pull requests only when labelled, as `ci:macos`
-   does). Signing and notarisation go in `release.yml`.
+   `py-unit`, `ts-unit` and `e2e` matrices. Where its runners are scarce, give it a workflow of
+   its own instead, as `macos.yml` does: one job for those suites, and on pull requests only
+   with a label (`ci:macos`). Signing and notarisation go in `release.yml`.
 7. **Security review:** the key store, file permissions on the data folder, and the threat-model
    limits shown in Settings > About (CODEOWNERS covers all three layers and `build/`).
 8. **Ship:** set `shipped = True` in both code layers and in `build/targets.json` (tests check

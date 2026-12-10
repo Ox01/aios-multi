@@ -6,7 +6,7 @@ import { ArtTile } from '@/components/ui/art'
 import { api } from '@/lib/api'
 import { selectModelName, selectRecommendedTier, useStore } from '@/lib/store'
 import { formatDateTime, relativeTime } from '@/lib/format'
-import { gpuBuildName, modelLabel, onGpuBuild, sizeBlurb, sizeWord, speedWords, waitWords } from '@/lib/words'
+import { gpuBuildName, graphicsMemoryWords, modelLabel, onGpuBuild, sizeBlurb, sizeWord, speedWords, waitWords } from '@/lib/words'
 import { MINIMUM_PROFILE } from '@/data/catalogue'
 import { FallbackNotice } from '@/components/app/FallbackNotice'
 import { Button } from '@/components/ui/button'
@@ -219,7 +219,7 @@ export function ComputerSection() {
             <Ledger
               rows={[
                 { k: 'CPU cores', v: hardware.cores, mono: true },
-                { k: 'VRAM', v: gpu ? (hardware.unified_memory ? 'Shared with the processor' : `${gpu.vram_gb} GB`) : 'None', mono: true, hint: gpu ? (gpu.driver_ok ? 'Driver OK' : 'Driver not responding') : undefined },
+                { k: 'VRAM', v: graphicsMemoryWords(hardware), mono: true, hint: gpu ? (gpu.driver_ok ? 'Driver OK' : 'Driver not responding') : undefined },
                 { k: 'Recommended tier', v: tier ? `${tier === 'small' ? 'Small' : 'Medium'} (${sizeWord(tier)})` : 'Below minimum' },
               ]}
             />

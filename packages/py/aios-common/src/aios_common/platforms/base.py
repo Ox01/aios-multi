@@ -75,6 +75,10 @@ class Platform(ABC):
     #: The engine build that runs on the graphics card here: "vulkan", or "metal" on macOS.
     #: The CPU build ("cpu") exists everywhere. Same names as build/targets.json.
     gpu_build: str = "vulkan"
+    #: True where every device the GPU build lists shares the system memory (the chip's own
+    #: graphics), so its free memory is not on top of the computer's. False: no device does.
+    #: None: it depends on the device, and the engine's start-up lines say (Vulkan's ``uma``).
+    gpu_shares_memory: bool | None = None
 
     @abstractmethod
     def data_dir(self) -> Path:

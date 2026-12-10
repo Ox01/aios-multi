@@ -33,8 +33,8 @@ export interface DesktopPlatform {
   backendCommand(where: BackendLocation): BackendCommand;
   /** The shared log folder of the installed app (backend, evidence writer, main); null in development. */
   logsDir(packaged: boolean): string | null;
-  /** Stop the backend and every process it started. */
-  stopProcessTree(child: ChildProcess): void;
+  /** Stop the backend and every process it started; settles once they are gone (or killed). */
+  stopProcessTree(child: ChildProcess): Promise<void>;
   /** Electron's own folder (Chromium caches, local storage), or null for Electron's default.
    * Must not be the AIOS data folder. */
   userDataDir(): string | null;

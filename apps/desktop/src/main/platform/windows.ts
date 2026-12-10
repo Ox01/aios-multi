@@ -33,9 +33,13 @@ export const windows: DesktopPlatform = {
   // The venv's python.exe starts the real interpreter as a child, so killing the parent alone
   // would leave the backend running. taskkill /T stops the whole tree.
   stopProcessTree(child) {
-    if (child.pid === undefined || child.exitCode !== null) return;
-    const result = spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
+    if (child.pid === undefined || child.exitCode !== null) return Promise.resolve();
+    const result = spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+      windowsHide: true,
+      timeout: 10_000, // never hold up quitting for good
+    });
     if (result.status !== 0) child.kill();
+    return Promise.resolve(); // taskkill returns once the tree is stopped
   },
 
   userDataDir() {

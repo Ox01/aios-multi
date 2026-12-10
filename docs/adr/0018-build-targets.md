@@ -69,7 +69,7 @@ The next platform is macOS on Apple Silicon, then Linux.
 | # | Decision | Until then | Gate |
 | --- | --- | --- | --- |
 | D1 | IPC-50 on macOS and Linux: children die with a hard-killed backend (Windows uses a Job Object) | **Postponed (2026-12-08).** Graceful stop works; orphans are ended at the next start (IPC-52); the spec marks it pending | `shipped` on macOS or Linux |
-| D2 | Apple Developer ID signing and notarisation | **No signing for now (2026-12-08):** macOS builds are unsigned test builds while AIOS is developed; no auto-update on macOS | Any macOS build outside the team |
+| D2 | Apple Developer ID signing and notarisation | **No Developer ID for now (2026-12-08):** macOS builds are test builds while AIOS is developed, signed ad hoc only (no Apple account; 2026-12-10, so macOS does not call a downloaded build damaged); no auto-update on macOS; the Keychain asks for the password after each new build | Any macOS build outside the team |
 | D3 | Linux package formats (AppImage, deb, rpm) | **Owned by the Linux port** (a separate piece of work, to be merged later). Until then CI publishes an unpacked folder and a `tar.gz` | Linux packaging |
 | D4 | AC-22 (remove data on uninstall) and the offline model package next to the installer, on DMG and Linux | **Postponed (2026-12-08).** Not offered there; documented gap | `shipped` on macOS or Linux; spec owner |
 | D5 | Linux without a Secret Service | **Owned by the Linux port.** Until then: refuse to start (FR-30) | Linux security review |

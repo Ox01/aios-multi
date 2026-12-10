@@ -39,7 +39,7 @@ export const macos: DesktopPlatform = {
   },
 
   stopProcessTree(child) {
-    stopProcessGroup(child);
+    return stopProcessGroup(child);
   },
 
   // Electron's default folder is ~/Library/Application Support/AIOS, the AIOS data folder itself.

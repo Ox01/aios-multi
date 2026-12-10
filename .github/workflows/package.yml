@@ -111,6 +111,10 @@ jobs:
       - if: env.AZURE_SIGNING == 'true'
         name: Fail on any unsigned PE file
         run: powershell -File build/platforms/windows/signing/verify-signatures.ps1 apps/desktop/release
+      - if: inputs.package && runner.os == 'macOS'
+        name: The app's ad-hoc signature is valid (build/platforms/macos/adhoc-sign.mjs)
+        shell: bash
+        run: for app in apps/desktop/release/mac*/*.app; do codesign --verify --deep --strict --verbose=2 "$app"; done
       - if: inputs.package
         name: SBOM for this exact build (B-05)
         run: uv run python tools/release/sbom.py --target ${{ inputs.target }}

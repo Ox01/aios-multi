@@ -64,6 +64,10 @@ jobs:
         run: pnpm build
       - if: inputs.package
         run: pnpm --filter @aios/desktop package   # unsigned: AIOS_SIGN is set only in release.yml
+      - if: inputs.package && runner.os == 'macOS'
+        name: The app's ad-hoc signature is valid (build/platforms/macos/adhoc-sign.mjs)
+        shell: bash
+        run: for app in apps/desktop/release/mac*/*.app; do codesign --verify --deep --strict --verbose=2 "$app"; done
       - if: inputs.package
         uses: actions/upload-artifact@v4
         with:

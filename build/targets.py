@@ -136,6 +136,7 @@ def github_outputs(target: Target) -> dict[str, str]:
         "variants": json.dumps(list(target.engines.variants)),
         "gpu": target.engines.gpu or "cpu",
         "exe_suffix": platform_settings(target).EXE_SUFFIX,
+        "sign": target.sign or "",
         "shipped": json.dumps(target.shipped),
     }
 

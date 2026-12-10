@@ -52,7 +52,9 @@ Settings that cannot live in the repository. Do once, as an organisation owner o
   `backend.exe` and `AIOS Setup x.y.z.exe` (kept 14 days).
 - **B-02 lock files**: add a dependency to a `pyproject.toml` or `package.json` without relocking;
   `py-lint` (`uv lock --check`) or `pnpm install --frozen-lockfile` fails.
-- **B-04**: push a tag `v0.1.0`. `release.yml` signs backend.exe, both llama-server builds, the Electron
-  files and the installer, then `verify-signatures.ps1` fails the job on any unsigned PE file.
+- **B-04**: push a tag `v0.1.0`. `release.yml` builds with the same workflows as CI (`engines.yml`,
+  then `package.yml` with signing on): it signs backend.exe, the evidence writer, every llama-server
+  and whisper-server build, the Electron files and the installer, then `verify-signatures.ps1` fails
+  the job on any unsigned PE file.
 - **B-05**: the release run carries `build/out/sbom/aios-sbom.cdx.json`; the `audit` job is green or
   every finding is in `docs/security/dependency-exceptions.json`.

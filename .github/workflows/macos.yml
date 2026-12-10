@@ -45,12 +45,35 @@ jobs:
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "macOS CI: $run"
 
-  # The py-unit, ts-unit and e2e suites on macOS 15, the minimum (ADR 0018, D7), in one job: each
-  # extra job is one more request for a scarce runner. Every suite runs even when one fails.
-  checks:
-    name: macos-arm64 checks
+  # Packages made on Linux and Windows, for the macOS job to open (as ci.yml's cross-os jobs).
+  cross-os-make:
     needs: gate
     if: needs.gate.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { node: "false" }
+      - working-directory: services/backend
+        env: { AIOS_CROSS_OS_OUT: "${{ runner.temp }}/cross-os/${{ runner.os }}" }
+        run: uv run pytest -v tests/test_cross_os.py -k made_here
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-os-${{ runner.os }}
+          path: ${{ runner.temp }}/cross-os
+          retention-days: 3
+
+  # The py-unit, ts-unit and e2e suites on macOS 15, the minimum (ADR 0018, D7), in one job: each
+  # extra job is one more request for a scarce runner. Every suite runs even when one fails. The
+  # same job makes macOS's packages for the cross-OS check and opens Linux's and Windows's.
+  checks:
+    name: macos-arm64 checks
+    needs: [gate, cross-os-make]
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -66,6 +89,44 @@ jobs:
       - name: End to end (as e2e)
         if: success() || failure()
         run: pnpm test:e2e
+      - name: Packages made on macOS, for Linux and Windows (cross-os)
+        if: success() || failure()
+        working-directory: services/backend
+        env: { AIOS_CROSS_OS_OUT: "${{ runner.temp }}/cross-os/${{ runner.os }}" }
+        run: uv run pytest -v tests/test_cross_os.py -k made_here
+      - if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-os-${{ runner.os }}
+          path: ${{ runner.temp }}/cross-os
+          retention-days: 3
+      - if: success() || failure()
+        uses: actions/download-artifact@v4
+        with: { pattern: cross-os-*, path: "${{ runner.temp }}/cross-os-in", merge-multiple: true }
+      - name: Packages made on Linux and Windows open on macOS (cross-os)
+        if: success() || failure()
+        working-directory: services/backend
+        env: { AIOS_CROSS_OS_IN: "${{ runner.temp }}/cross-os-in" }
+        run: uv run pytest -v tests/test_cross_os.py -k other_operating_systems
+
+  # macOS's packages open on Linux and Windows.
+  cross-os:
+    needs: checks
+    if: ${{ !cancelled() && needs.checks.result != 'skipped' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { node: "false" }
+      - uses: actions/download-artifact@v4
+        with: { name: cross-os-macOS, path: "${{ runner.temp }}/cross-os" }
+      - working-directory: services/backend
+        env: { AIOS_CROSS_OS_IN: "${{ runner.temp }}/cross-os" }
+        run: uv run pytest -v tests/test_cross_os.py -k other_operating_systems
 
   engines:
     name: macos-arm64 engines

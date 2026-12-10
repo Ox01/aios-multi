@@ -1,0 +1,56 @@
+# One-off check (not for main): the installed Windows app from before the multi-platform work
+# (c7c937f, ADR only) against main (3fd9222). Lists every installed file of both and diffs them.
+name: verify-windows-package
+on:
+  push:
+    branches: [verify/windows-package-before-after]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: aios-windows-unsigned, run-id: 48030889784, github-token: "${{ github.token }}", path: before }
+      - uses: actions/download-artifact@v4
+        with: { name: aios-win-x64-unsigned, run-id: 48375699468, github-token: "${{ github.token }}", path: after }
+      - name: Unpack both installers
+        shell: pwsh
+        run: |
+          foreach ($side in "before", "after") {
+            $exe = Get-ChildItem $side -Recurse -Filter *.exe | Where-Object { $_.Name -like "*Setup*" -or $_.Directory.Name -eq "release" } | Select-Object -First 1
+            "$side installer: $($exe.Name) $($exe.Length) bytes"
+            & 7z x $exe.FullName "-ox/$side/nsis" -y | Out-Null
+            $app = Get-ChildItem "x/$side/nsis" -Recurse -Filter "app-64.7z" | Select-Object -First 1
+            & 7z x $app.FullName "-ox/$side/app" -y | Out-Null
+          }
+      - name: Compare
+        shell: bash
+        run: |
+          python - <<'PY'
+          import collections, json, pathlib
+          def files(root):
+              root = pathlib.Path(root)
+              return {p.relative_to(root).as_posix(): p.stat().st_size for p in root.rglob("*") if p.is_file()}
+          for label, a, b in [("installed app", "x/before/app", "x/after/app"),
+                              ("built backend", "before/build/out/backend", "after/build/out/backend")]:
+              x, y = files(a), files(b)
+              print(f"== {label}: {len(x)} files before, {len(y)} after")
+              gone, new = sorted(set(x) - set(y)), sorted(set(y) - set(x))
+              print(f"   only before ({len(gone)}):"); [print("     -", f) for f in gone[:200]]
+              print(f"   only after ({len(new)}):"); [print("     +", f) for f in new[:200]]
+              top = collections.Counter(f.split("/")[0] for f in set(x) & set(y))
+              print("   common, by top folder:", dict(sorted(top.items())))
+              changed = sum(1 for f in set(x) & set(y) if x[f] != y[f])
+              print(f"   common files with another size: {changed}")
+          for engine in ("llama", "whisper"):
+              for variant in ("cpu", "vulkan"):
+                  names = []
+                  for side in ("before", "after"):
+                      m = next(pathlib.Path(side).rglob(f"{engine}/manifest-{variant}.json"), None)
+                      names.append(sorted(f["name"] for f in json.loads(m.read_text())["files"]) if m else None)
+                  print(f"== {engine} {variant} manifest files equal: {names[0] == names[1]}  ({len(names[0] or [])} / {len(names[1] or [])})")
+                  if names[0] != names[1]:
+                      print("   before:", names[0]); print("   after: ", names[1])
+          PY

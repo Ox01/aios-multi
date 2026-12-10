@@ -13,9 +13,12 @@ Everything needed to turn the repository into an installable AIOS, for each buil
 | `backend/` | PyInstaller specs for the backend and the evidence writer (`pnpm build:backend`) |
 | `sqlcipher/pin.json` | The SQLCipher build for each target |
 | `icons/` | App icons and the script that makes them |
+| `platforms/<os>/settings.py` | What the shared build tools need to know about an OS: engine CMake flags and shipped files, program suffix, backend smoke-test probes (`targets.platform_settings`) |
 | `platforms/windows/` | Windows only: its part of the packaging config (`electron-builder.mjs`), NSIS installer additions (`installer/`) and Authenticode signing (`signing/`) |
+| `platforms/macos/` | macOS only: its part of the packaging config, entitlements and the verifier script |
 
-Platform-specific build files live only under `platforms/<os>/`.
+Platform-specific build files live only under `platforms/<os>/`; the shared tools never check the
+OS (`tests/build/test_build_platforms.py`).
 `apps/desktop/electron-builder.config.mjs` holds what every target ships and merges in
 `platforms/<os>/electron-builder.mjs`. Every tool that depends on the
 target takes `--target <id>` and defaults to this machine's target.

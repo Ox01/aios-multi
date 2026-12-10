@@ -10,8 +10,8 @@ Run after PyInstaller has built ``build/out/backend`` and ``build/out/evidence-w
 * backend on a shipped target (D-01 / AC-10): started the way Electron main starts it; checks
   the handshake, READY, token enforcement, no /docs, health with a running evidence writer, the
   bundled catalogue, loopback-only listeners, and that the token is in no command line,
-  environment, log or stderr. The process and socket probes are Windows ones (the only shipped
-  OS); a newly shipped OS adds its own.
+  environment, log or stderr. The environment and the process and socket probes come from the
+  target's build/platforms/<os>/settings.py; a newly shipped OS adds them there.
 * backend on any other target: the shipped program runs only on an OS AIOS ships for, so it
   must read the handshake and then refuse with the platform error and no READY line. Reaching
   that point proves the bundle imports and starts.
@@ -31,6 +31,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "out"
@@ -101,15 +102,9 @@ def unshipped_backend(exe: Path) -> None:
     )
 
 
-def powershell(command: str) -> str:
-    return subprocess.run(
-        ["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True
-    ).stdout.strip()
-
-
-def start(exe: Path, data_dir: str, frame: bytes) -> subprocess.Popen[bytes]:
-    # Same environment as the packaged Electron app (apps/desktop/src/main/platform/windows.ts).
-    env = {"SystemRoot": os.environ["SystemRoot"], "LOCALAPPDATA": data_dir}
+def start(os_: ModuleType, exe: Path, data_dir: str, frame: bytes) -> subprocess.Popen[bytes]:
+    # Same environment as the packaged Electron app gives the backend on that OS.
+    env = os_.backend_env(data_dir)
     proc = subprocess.Popen(
         [str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env
     )
@@ -119,17 +114,21 @@ def start(exe: Path, data_dir: str, frame: bytes) -> subprocess.Popen[bytes]:
     return proc
 
 
-def shipped_backend(exe: Path) -> None:
+def shipped_backend(os_: ModuleType, exe: Path) -> None:
+    """``os_``: the target's build/platforms/<os>/settings.py, which knows the OS's environment
+    and how to read its sockets and command lines."""
     token = base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode()
     with tempfile.TemporaryDirectory() as data_dir:
-        bad = start(exe, data_dir, b'{"token": "too-short"}\n')
+        bad = start(os_, exe, data_dir, b'{"token": "too-short"}\n')
         code = bad.wait(60)
         assert bad.stdout is not None
         check(
             "Malformed handshake exits 2, no READY", code == 2 and b"READY" not in bad.stdout.read()
         )
 
-        proc = start(exe, data_dir, json.dumps({"token": token, "api_port": 0}).encode() + b"\n")
+        proc = start(
+            os_, exe, data_dir, json.dumps({"token": token, "api_port": 0}).encode() + b"\n"
+        )
         try:
             assert proc.stdout is not None
             started = time.monotonic()
@@ -166,17 +165,7 @@ def shipped_backend(exe: Path) -> None:
                 and health.get("evidence_writer") == "ok",
                 body,
             )
-            writer_ports = powershell(
-                # Every unconnected socket the writer owns must be on 127.0.0.1, whatever state
-                # Windows reports (its listener can show a blank state). Ports of an established
-                # loopback pair are asyncio's internal socket pair, not listeners; Windows also
-                # lists their bound half as 0.0.0.0.
-                "Get-Process -Name evidence-writer | ForEach-Object { "
-                "$c = Get-NetTCPConnection -OwningProcess $_.Id -ErrorAction SilentlyContinue; "
-                "$pair = $c | Where-Object { $_.State -eq 'Established' } | ForEach-Object LocalPort; "
-                "$c | Where-Object { $_.RemotePort -eq 0 -and $pair -notcontains $_.LocalPort } "
-                "| ForEach-Object LocalAddress } | Sort-Object -Unique"
-            )
+            writer_ports = os_.writer_listening_addresses()
             check(
                 "evidence-writer listens on 127.0.0.1 only",
                 writer_ports == "127.0.0.1",
@@ -191,22 +180,15 @@ def shipped_backend(exe: Path) -> None:
                 body[:200],
             )
 
-            listen = powershell(
-                # The listener is the unconnected socket on the READY port; some Windows builds
-                # report its state as blank instead of Listen, so filter by remote port instead.
-                f"(Get-NetTCPConnection -LocalPort {port} | Where-Object {{ $_.RemotePort -eq 0 }})"
-                ".LocalAddress | Sort-Object -Unique"
-            )
+            listen = os_.listening_addresses(port)
             check("Listens on 127.0.0.1 only", listen == "127.0.0.1", repr(listen))
 
-            cmd = powershell(
-                f"(Get-CimInstance Win32_Process -Filter 'ProcessId={proc.pid}').CommandLine"
-            )
+            cmd = os_.command_line(proc.pid)
             check("Token not in the command line", bool(cmd) and token not in cmd, cmd)
             check(
                 "Token not in the environment",
                 token not in "".join(os.environ.values()),
-                "only SystemRoot and LOCALAPPDATA passed",
+                "only " + ", ".join(sorted(os_.backend_env(data_dir))) + " passed",
             )
         finally:
             proc.terminate()
@@ -230,13 +212,14 @@ def main() -> int:
     target = targets.by_id(args.target) if args.target else targets.host_target()
     if target.py != sys.platform:
         raise SystemExit(f"{target.id} runs on {target.py}, not here ({sys.platform})")
-    suffix = ".exe" if target.platform == "windows" else ""
+    settings = targets.platform_settings(target)
+    suffix = settings.EXE_SUFFIX
 
     writer(suffix)
     exe = OUT / "backend" / ("backend" + suffix)
     if check("backend was built", exe.is_file(), str(exe)):
         if target.shipped:
-            shipped_backend(exe)
+            shipped_backend(settings, exe)
         else:
             unshipped_backend(exe)
     print(f"{target.id}: {len(failures)} failed" if failures else f"{target.id}: all checks passed")

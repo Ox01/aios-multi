@@ -21,6 +21,7 @@ class MacOSPlatform(PosixPlatform):
     shipped = False
     keyring_backend = "keyring.backends.macOS.Keyring"
     gpu_build = "metal"
+    gpu_shares_memory = True  # Apple silicon: the graphics processor uses the system memory
 
     def data_dir(self) -> Path:
         return Path.home() / "Library" / "Application Support" / "AIOS"

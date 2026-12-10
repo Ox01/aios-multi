@@ -28,7 +28,7 @@ SOURCES = [
 ]
 OS_SPECIFIC = re.compile(
     r"\bwinreg\b|\bwindll\b|getwindowsversion|sys\.platform|os\.name\b|LOCALAPPDATA|XDG_"
-    r"|\bdarwin\b|Library/Application Support|/etc/aios|\bsysctl"
+    r"|\bdarwin\b|Library/Application Support|/etc/aios|\bsysctl|\bMTL(\d|\b)"
 )
 
 

@@ -20,6 +20,7 @@ from aios_backend.engine import Engine, EngineBusy, EngineError, EngineManager, 
 from aios_backend.engine.job import ChildJob
 from aios_backend.engine.launcher import EXE, Device, parse_device_list, parse_devices
 from aios_backend.engine.manager import Build
+from aios_common.platforms import MacOSPlatform, WindowsPlatform
 
 
 class FakeEngines:
@@ -467,8 +468,10 @@ def test_the_gpu_build_comes_from_the_platform_layer(tmp_path: Path) -> None:
     assert m.gpu_build == platforms.current().gpu_build
 
 
-def test_metal_devices_share_the_system_memory() -> None:
+def test_devices_share_the_system_memory_where_the_platform_says_so() -> None:
     # macOS (ADR 0018): the chip's graphics use the system memory, so its free memory must not
-    # be counted on top of the computer's.
+    # be counted on top of the computer's. The platform layer says so, not the device's name.
     listing = "Available devices:\n  MTL0: Apple M2 Pro (21845 MiB, 21844 MiB free)\n"
-    assert parse_devices(listing) == [Device("MTL0", 21845, 21844, True)]
+    assert parse_devices(listing, shares_memory=True) == [Device("MTL0", 21845, 21844, True)]
+    assert parse_devices(listing) == [Device("MTL0", 21845, 21844, None)]  # unknown elsewhere
+    assert MacOSPlatform.gpu_shares_memory is True and WindowsPlatform.gpu_shares_memory is None

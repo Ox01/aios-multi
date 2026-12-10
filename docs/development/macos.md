@@ -77,8 +77,9 @@ profiles run. The browser preview shows the macOS wording with `?platform=macos`
 ## 4. A test build of the app
 
 macOS does not ship yet, so a packaged app is a **test build**: it says so at every start and
-must not be used with real data. It is unsigned: there is no signing while AIOS is developed
-(ADR 0018, D2), so it does not update itself. macOS will not open it on a version older than 15.
+must not be used with real data. It has no Developer ID signature while AIOS is developed (ADR
+0018, D2), only an ad-hoc one (`build/platforms/macos/adhoc-sign.mjs`, checked in CI), so it does
+not update itself. macOS will not open it on a version older than 15.
 
 On a Mac with the tools above:
 
@@ -88,19 +89,16 @@ pnpm package:mac     # engines (cpu, metal), backend, UI, then apps/desktop/rele
 
 CI builds the same as the `aios-macos-arm64-unsigned` artefact of the `macos-arm64 package` job.
 
-To open it: open the disk image, drag AIOS to Applications, then clear the download quarantine
-that macOS puts on unsigned apps:
+To open it: open the disk image and drag AIOS to Applications. The first time, macOS says it
+could not verify the app: open System Settings > Privacy & Security and choose Open Anyway. Or
+clear the download quarantine instead:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/AIOS.app
 ```
 
-If macOS still refuses to open it ("damaged"), give it an ad-hoc signature first (untested guess,
-needed if the build's own ad-hoc signatures did not survive packaging):
-
-```bash
-codesign --force --deep --sign - /Applications/AIOS.app
-```
+"AIOS is damaged" means the app's signature is broken. CI checks the signature of every build,
+so this should not happen with a build from CI.
 
 The evidence verifier ships inside the app: `/Applications/AIOS.app/Contents/Resources/verifier/aios-verify.sh export.zip`.
 

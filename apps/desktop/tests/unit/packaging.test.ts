@@ -55,8 +55,8 @@ describe("packaging configuration", () => {
   });
 });
 
-describe("macOS packaging (unsigned test build)", () => {
-  it("makes an arm64 disk image and zip, unsigned, with the microphone reason and the verifier", async () => {
+describe("macOS packaging (ad-hoc signed test build)", () => {
+  it("makes an arm64 disk image and zip, without a Developer ID, with the microphone reason and the verifier", async () => {
     const config = (await configFor("macos-arm64")) as Record<string, any>;
     expect(config.mac.target).toEqual([
       { target: "dmg", arch: ["arm64"] },
@@ -72,6 +72,23 @@ describe("macOS packaging (unsigned test build)", () => {
     expect(to).not.toContain("llama/vulkan");
     for (const file of [config.mac.icon, config.mac.entitlements])
       expect(existsSync(path.join(DESKTOP, file)), file).toBe(true);
+  });
+
+  it("signs the app ad hoc after packing it, and only on macOS (ADR 0018, D2)", async () => {
+    const config = (await configFor("macos-arm64")) as Record<string, any>;
+    const { default: adhocSign } = await import("../../../../build/platforms/macos/adhoc-sign.mjs");
+    expect(config.afterPack).toBe(adhocSign);
+    const calls: string[][] = [];
+    const run = (cmd: string, args: string[]) => void calls.push([cmd, ...args]);
+    const context = { appOutDir: "out", packager: { appInfo: { productFilename: "AIOS" } } };
+    await adhocSign({ ...context, electronPlatformName: "win32" }, run);
+    expect(calls).toEqual([]);
+    await adhocSign({ ...context, electronPlatformName: "darwin" }, run);
+    const app = path.join("out", "AIOS.app");
+    expect(calls).toEqual([
+      ["codesign", "--force", "--deep", "--sign", "-", app],
+      ["codesign", "--verify", "--deep", "--strict", "--verbose=2", app],
+    ]);
   });
 
   it("marks only a target that does not ship as a test build", async () => {

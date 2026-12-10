@@ -1,4 +1,4 @@
-"""Build targets (ADR 0018): build/targets.json is valid and agrees with the platform layers.
+"""Build targets (ADR 0019): build/targets.json is valid and agrees with the platform layers.
 
 A target marked shipped must be one the Python platform layer ships for, and the other way
 round; the Electron side is checked by apps/desktop/tests/unit/targets.test.ts. Every shipped

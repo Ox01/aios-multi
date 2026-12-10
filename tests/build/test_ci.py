@@ -1,4 +1,4 @@
-"""CI covers the build targets (ADR 0018), and the required checks name jobs that exist.
+"""CI covers the build targets (ADR 0019), and the required checks name jobs that exist.
 
 ci.yml calls .github/workflows/engines.yml and package.yml once per target, as jobs named
 "<target> engines" and "<target> package". Read as text: no YAML parser is a dependency.
@@ -16,7 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 CI = (WORKFLOWS / "ci.yml").read_text("utf-8")
-# Every workflow that runs per-target jobs (macOS runs in its own workflow, ADR 0018).
+# Every workflow that runs per-target jobs (macOS runs in its own workflow, ADR 0019).
 TARGET_WORKFLOWS = CI + (WORKFLOWS / "macos.yml").read_text("utf-8")
 RULESET = json.loads((ROOT / "tools" / "github" / "main-ruleset.json").read_text("utf-8"))
 JOB = re.compile(
@@ -83,7 +83,7 @@ def test_github_outputs(targets: ModuleType) -> None:
 
 
 def test_macos_ci_is_its_own_workflow_and_ci_ignores_labels(targets: ModuleType) -> None:
-    """Labelling a pull request must not restart ci.yml (ADR 0018): only macos.yml listens."""
+    """Labelling a pull request must not restart ci.yml (ADR 0019): only macos.yml listens."""
     assert not re.search(r"types: \[.*\blabeled\b", CI)  # ci.yml does not run on labelling
     assert not re.search(r"runs-on: macos", CI)  # and runs nothing on macOS
     assert ("macos-arm64", "engines") in target_jobs() and (
@@ -94,7 +94,7 @@ def test_macos_ci_is_its_own_workflow_and_ci_ignores_labels(targets: ModuleType)
 
 def test_release_builds_with_the_same_workflows_as_ci() -> None:
     """release.yml reuses engines.yml and package.yml (with signing on), so a release is built
-    and tested exactly as CI builds it, and never by a copy of its own (ADR 0018)."""
+    and tested exactly as CI builds it, and never by a copy of its own (ADR 0019)."""
     release = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
     assert "uses: ./.github/workflows/engines.yml" in release
     assert re.search(r"uses: ./.github/workflows/package.yml\n\s+with: \{[^}]*sign: true", release)

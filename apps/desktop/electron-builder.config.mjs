@@ -1,4 +1,4 @@
-// How the desktop app is packaged, for one build target (ADR 0018).
+// How the desktop app is packaged, for one build target (ADR 0019).
 //
 // The target is AIOS_TARGET (set by build/package.py), or this machine's. This file holds what
 // every target ships; build/platforms/<os>/electron-builder.mjs adds the OS's own resources,

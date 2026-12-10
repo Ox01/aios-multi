@@ -25,13 +25,13 @@ release with one patch, in two variants:
   needs the Vulkan SDK. A local build of both variants takes a while; CI builds them in
   parallel (`win-x64 engines` jobs) and `win-x64 package` uses those builds.
 
-## Other build targets (ADR 0018)
+## Other build targets (ADR 0019)
 
 The variants each target builds are in `build/targets.json`: `cpu` and `metal` on `macos-arm64`
 (Metal shaders compiled into the library, Metal off in the `cpu` build), `cpu` and `vulkan` on
 Linux. On macOS and Linux the program finds its libraries next to itself (rpath `@loader_path` /
 `$ORIGIN`), so `build/out/llama/<variant>/` works wherever it is copied. macOS builds target
-macOS 15 or later, AIOS's minimum (ADR 0018, D7). Neither OS ships yet.
+macOS 15 or later, AIOS's minimum (ADR 0019, D7). Neither OS ships yet.
 
 ## Key delivery (M-19, SR-08)
 

@@ -32,7 +32,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "build"))
-import targets  # noqa: E402  # build/targets.py, loaded by path (ADR 0018)
+import targets  # noqa: E402  # build/targets.py, loaded by path (ADR 0019)
 
 # Flags for every engine. OpenMP off: ggml's own thread pool, no extra runtime library to ship.
 COMMON_FLAGS = ("-DCMAKE_BUILD_TYPE=Release", "-DGGML_NATIVE=OFF", "-DGGML_OPENMP=OFF")

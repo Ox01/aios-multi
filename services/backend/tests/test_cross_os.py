@@ -1,4 +1,4 @@
-"""Packages made on one operating system open on another (ADR 0018).
+"""Packages made on one operating system open on another (ADR 0019).
 
 A backup (the encrypted chats.db and its Recovery Package) and a Project Package hold paths, text
 and a database file: separators, line endings and the SQLCipher build could all differ between

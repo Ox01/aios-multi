@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "build" / "out" / "sbom"
 sys.path.insert(0, str(ROOT / "build"))
-import targets  # noqa: E402  # build/targets.py, loaded by path (ADR 0018)
+import targets  # noqa: E402  # build/targets.py, loaded by path (ADR 0019)
 
 
 def python_components() -> list[dict[str, object]]:

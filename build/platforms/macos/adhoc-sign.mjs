@@ -1,4 +1,4 @@
-// An ad-hoc signature over the whole app, for macOS test builds (ADR 0018, D2: no Developer ID
+// An ad-hoc signature over the whole app, for macOS test builds (ADR 0019, D2: no Developer ID
 // while AIOS is developed). Run by electron-builder after packing, before the disk image is made.
 //
 // electron-builder 25 does not sign without an identity. That left Electron's own signature on a

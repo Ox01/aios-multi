@@ -1,4 +1,4 @@
-"""macOS build settings (ADR 0018): what the shared build tools need to know about macOS.
+"""macOS build settings (ADR 0019): what the shared build tools need to know about macOS.
 
 Loaded by path through ``targets.platform_settings(target)`` (``build/`` is not a package).
 macOS does not ship yet: there is no shipped-backend smoke test for it (tools/smoke_backend.py).
@@ -9,7 +9,7 @@ from pathlib import Path
 #: Appended to program names: none.
 EXE_SUFFIX = ""
 
-#: Oldest macOS the engines run on: AIOS's minimum, macOS 15 Sequoia (ADR 0018, D7). Without it
+#: Oldest macOS the engines run on: AIOS's minimum, macOS 15 Sequoia (ADR 0019, D7). Without it
 #: they would require the build machine's macOS. electron-builder.mjs asks the same of the app.
 DEPLOYMENT_TARGET = "15.0"
 

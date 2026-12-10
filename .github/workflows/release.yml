@@ -1,6 +1,6 @@
 # Signed release build (B-04, B-05, B-06). Runs when a version tag is pushed: git tag v0.1.0 && git push origin v0.1.0
 #
-# The same build as CI (ADR 0018): engines.yml builds and tests the engines, package.yml builds and
+# The same build as CI (ADR 0019): engines.yml builds and tests the engines, package.yml builds and
 # smoke-tests the backend and packages the app, here with signing on. Only the shipped target
 # (win-x64) is released.
 #

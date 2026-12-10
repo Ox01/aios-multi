@@ -23,6 +23,7 @@ import type {
 import type { Conversation, EvidenceEvent, Message, Project } from "@/lib/types";
 import { kindOf, unreadableReason } from "@/data/knowledge";
 import { pickAnswer } from "./answers";
+import { SimNetwork } from "./networkSecurity";
 import { SIM_CATALOGUE, SIM_HARDWARE } from "./catalogue";
 import {
   SEED_CHECKPOINTS,
@@ -188,6 +189,8 @@ const state = {
   models: SEED_INSTALLED_MODELS.map((m) => ({ ...m })) as LiveModel[],
   downloads: new Map<string, LiveDownload>(),
   knowledge: [] as LiveKnowledgeDoc[],
+  /** Collections left out of automatic use (whole-library spec R11). */
+  offCollections: new Set<string>(),
   skills: [] as LiveInstalledSkill[],
   settings: {
     update_check: true,
@@ -195,6 +198,7 @@ const state = {
     safe_mode_cpu: false,
     default_model_id: SEED_INSTALLED_MODELS[0]?.id ?? null,
     voice_languages: null,
+    knowledge_auto: true,
     last_update_check: new Date(Date.now() - 3 * 3_600_000).toISOString(),
     last_catalogue_check: null,
     update_available: null,
@@ -356,10 +360,62 @@ const SIM_SKILLS: LiveSkillEntry[] = [
     : {}),
 }));
 
+SIM_SKILLS.push({
+  id: "network-security",
+  name: "Network security",
+  line: "See what on this computer is talking to the internet, and what is listening on your network.",
+  detail:
+    "Shows, in plain words, what on this computer is talking to the internet, what is listening on the network and what has changed. It explains each finding and gives the steps to fix it. It changes nothing by itself.",
+  category: "Security",
+  publisher: "AIOS",
+  licence: "Apache-2.0",
+  open_source: true,
+  size_bytes: 0,
+  version: "1.0",
+  uses: [
+    "The programs on this computer that are connected to the internet or your network (name, publisher, folder, address and port)",
+    "The programs that are waiting for connections, and on which port",
+    "Whether the firewall is on or off",
+    "Shared folders and who can open them",
+  ],
+  example: "A program that names no publisher, updater.exe, connected to the internet since the last check.",
+  example_label: "You will see things like",
+  included: false,
+  bundled: true,
+  page: "/network-security",
+  never: [
+    "Reads what is inside your files or your network traffic. No screenshots, no keystrokes.",
+    "Changes anything, or asks for administrator rights. You make any fix yourself.",
+    "Replaces antivirus or DDoS protection. It can miss short connections and malware.",
+  ],
+  keeps: "Findings are kept encrypted on this computer for 14 days, then deleted.",
+  removal:
+    "AIOS stops checking and deletes the findings it has kept. Nothing else on this computer is changed. You can add the skill again at any time.",
+});
+
+const simNetwork = new SimNetwork(() => {
+  const k = state.skills.find((x) => x.id === "network-security");
+  return { added: !!k, on: !!k?.enabled };
+});
+
 const SIM_FOLDER = "Documents/Client contracts";
 const SIM_FILES = ["Lease agreement.docx", "Payment terms.pdf", "Budget 2026.xlsx"];
 
 /** One sample document; the same file again keeps the one copy, as the backend does. */
+function simCollections() {
+  const names = [...new Set(state.knowledge.map((d) => d.collection))].sort();
+  return names.map((name) => {
+    const docs = state.knowledge.filter((d) => d.collection === name);
+    return {
+      name,
+      documents: docs.length,
+      ready: docs.filter((d) => d.status === "ready").length,
+      auto_use: !state.offCollections.has(name),
+      summary: null,
+    };
+  });
+}
+
 function simAdd(path: string, collection: string): LiveKnowledgeDoc {
   const parts = path.split("/");
   const name = parts.at(-1) ?? path;
@@ -863,6 +919,11 @@ export const simBridge: AiosBridge = {
     maskingPreview: async () => ({ applies: false, messages: [], details: [], hidden: 0, sent: 0, counts: {}, password: false }),
     maskingChoice: async () => undefined,
     maskingRecord: async () => fail("masking_record_not_found"),
+    // Checks across many files need the local model and the library: the desktop app only.
+    startCheck: async () => fail("no_check_offered"),
+    checks: async () => [],
+    stopCheck: async () => fail("check_not_found"),
+    addAnswer: async () => fail("not_from_documents"),
   },
 
   // The preview has no key store: linking says it needs the desktop app.
@@ -896,6 +957,8 @@ export const simBridge: AiosBridge = {
     },
     setEnabled: async (id, enabled) => {
       const k = state.skills.find((x) => x.id === id) ?? fail("skill_not_found");
+      if (id === "network-security" && k.enabled !== enabled)
+        record(enabled ? "skill_turned_on" : "skill_turned_off", { actor: "user", payload: { skill_id: id, version: "1.0", own: false } });
       k.enabled = enabled;
       return k;
     },
@@ -908,6 +971,16 @@ export const simBridge: AiosBridge = {
     chooseFile: async () => null,
     checkFile: async () => fail("invalid_path"),
     installFile: async () => fail("invalid_path"),
+  },
+  networkSecurity: {
+    state: async () => simNetwork.state(),
+    check: async (findingId) => simNetwork.check(findingId),
+    seen: async () => simNetwork.seen(),
+    explain: async (findingId) => simNetwork.explain(findingId),
+    deleteFindings: async () => {
+      simNetwork.deleteFindings();
+      record("skill_findings_deleted", { actor: "user", payload: { skill_id: "network-security", version: "1.0", own: false } });
+    },
   },
   knowledge: {
     list: async () => [...state.knowledge].reverse(),
@@ -934,6 +1007,27 @@ export const simBridge: AiosBridge = {
       record("knowledge_removed", { actor: "user", payload: { kind: doc.kind } });
     },
     pathOf: (file) => ("name" in file && typeof file.name === "string" ? file.name : ""),
+    progress: async () => {
+      const count = (status: string) => state.knowledge.filter((d) => d.status === status).length;
+      return {
+        total: state.knowledge.length,
+        waiting: count("waiting"),
+        reading: count("reading"),
+        ready: count("ready"),
+        summarised: 0,
+        read_in_full: state.knowledge.filter((d) => d.read_in_full).length,
+        failed: count("failed"),
+      };
+    },
+    collections: async () => simCollections(),
+    // The preview has no search model; meaning search needs the desktop app.
+    searchModel: async () => ({ state: "not_installed" as const, received_bytes: 0, total_bytes: 123_549_550, model: "granite-embedding-97m-multilingual-r2-q8" }),
+    downloadSearchModel: async () => fail("search_model_unavailable"),
+    setAutoUse: async (name, autoUse) => {
+      if (autoUse) state.offCollections.delete(name);
+      else state.offCollections.add(name);
+      return simCollections();
+    },
   },
 
   search: {

@@ -447,7 +447,7 @@ def test_free_graphics_memory_is_read_only_when_it_means_something(tmp_path: Pat
 
 
 def test_metal_is_the_gpu_build_where_the_platform_names_it(tmp_path: Path) -> None:
-    # macOS (ADR 0018): the GPU build is metal/, not vulkan/; everything else is the same.
+    # macOS (ADR 0019): the GPU build is metal/, not vulkan/; everything else is the same.
     fakes = FakeEngines(gpus=["MTL0"], fail={"metal"})
     m, c = setup(tmp_path, fakes, gpu_build=Build.METAL)
     (tmp_path / "llama" / "metal").mkdir()
@@ -469,7 +469,7 @@ def test_the_gpu_build_comes_from_the_platform_layer(tmp_path: Path) -> None:
 
 
 def test_devices_share_the_system_memory_where_the_platform_says_so() -> None:
-    # macOS (ADR 0018): the chip's graphics use the system memory, so its free memory must not
+    # macOS (ADR 0019): the chip's graphics use the system memory, so its free memory must not
     # be counted on top of the computer's. The platform layer says so, not the device's name.
     listing = "Available devices:\n  MTL0: Apple M2 Pro (21845 MiB, 21844 MiB free)\n"
     assert parse_devices(listing, shares_memory=True) == [Device("MTL0", 21845, 21844, True)]

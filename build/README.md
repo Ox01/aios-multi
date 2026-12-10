@@ -1,7 +1,7 @@
 # build/
 
 Everything needed to turn the repository into an installable AIOS, for each build target
-([ADR 0018](../docs/adr/0018-build-targets.md)). Output goes to `build/out/` (not committed).
+([ADR 0019](../docs/adr/0019-build-targets.md)). Output goes to `build/out/` (not committed).
 
 | Path | What it is |
 | --- | --- |

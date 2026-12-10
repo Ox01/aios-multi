@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ArrowUp, Building2, ChevronDown, Cloud, Cpu, Lock, MonitorSmartphone, Square } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useExtras } from '@/lib/extras'
+import { refreshNetwork, useExplaining } from '@/lib/networkSecurity'
 import { selectCompanyModelName, useStore } from '@/lib/store'
 import { isChatResource, resourceForModel, resourceModels, type Conversation, type LinkedResource } from '@/lib/types'
 import { cn } from '@/lib/cn'
@@ -63,6 +64,10 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
   const pendingText = useStore((s) => s.continueLocally?.pending_text ?? s.modelChoice?.pending_text)
   const busy = !!generation && generation.conversation_id === conversation.id
   const otherBusy = !!generation && generation.conversation_id !== conversation.id
+  // A Network security explanation holds the AI model too: sending waits for it.
+  const explaining = useExplaining()
+  const waiting = otherBusy || explaining
+  const waitingWords = otherBusy ? 'Another conversation is still being answered' : 'AIOS is explaining a Network security finding'
   // Cloud AI models linked on the Resources page: offered next to the Company server.
   const all = useExtras((s) => s.linkedResources)
   const linked = useMemo(() => all.filter(isChatResource), [all])
@@ -114,6 +119,37 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
     if (pendingText && !text) setText(pendingText)
 
   }, [pendingText])
+
+  // After the AI model or where the conversation runs changes, the last question goes back in the
+  // box, ready to send to the new model. It is never sent by itself, and text being typed (or held
+  // back by a dialog) stays. Opening a conversation fills nothing.
+  const runsOn = `${conversation.id}|${conversation.current_provider}|${conversation.model_id ?? ''}`
+  const ranOn = useRef(runsOn)
+  useEffect(() => {
+    const before = ranOn.current
+    ranOn.current = runsOn
+    if (before === runsOn || !before.startsWith(`${conversation.id}|`)) return
+    // A message on its way out (Move back and send) is not offered again.
+    if (sending.current || useStore.getState().generation?.conversation_id === conversation.id) return
+    const { messages } = useStore.getState()
+    let last: string | undefined
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i]
+      if (m.conversation_id === conversation.id && m.role === 'user') {
+        last = m.content
+        break
+      }
+    }
+    if (!last) return
+    const question = last
+    setText((now) => {
+      if (now.trim()) return now
+      // Focus the box with the cursor at the end, ready for one press (the effect on text does it).
+      selectAfterFill.current = [question.length, question.length]
+      showStartAfterFill.current = false
+      return question
+    })
+  }, [runsOn, conversation.id])
 
   // Text arrives ready to edit in two ways, and is never sent automatically:
   //   router state { draftText } from Home's ask box, which wins when both are present;
@@ -218,10 +254,11 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
 
   /** ``review``: open the question on Review (the line under the box). */
   const send = async (review = false) => {
-    if (!text.trim() || busy || otherBusy || disabled) return
+    if (!text.trim() || busy || waiting || disabled) return
     setMaskFailed(false)
     const sent = text
-    const names = isCompany ? [] : chosenDocs.map((d) => d.name)
+    const chosenMode = (useKnowledgeUse.getState().mode[conversation.id] ?? 'auto') === 'chosen'
+    const names = isCompany || !chosenMode ? [] : chosenDocs.map((d) => d.name)
     sending.current = names.length ? { text: sent.trim(), names } : null
     // The box empties as soon as the message goes, as in other chat apps: the question shows in
     // the conversation, not twice. It also means a second Enter has nothing to send again.
@@ -229,8 +266,11 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
     setFromVoice(false)
     setSampleId(null)
     setTooLong(false)
-    // The chosen documents' text goes with the question; Company never gets them (they stay on this computer).
-    const result = await api.conversations.send(conversation.id, sent, isCompany ? [] : chosenDocs.map((d) => d.id), review)
+    // Use my knowledge: Auto lets AIOS find the documents; Chosen files sends the chosen documents'
+    // text with the question. Company never gets them (they stay on this computer).
+    const mode = useKnowledgeUse.getState().mode[conversation.id] ?? 'auto'
+    const ids = isCompany || mode !== 'chosen' ? [] : chosenDocs.map((d) => d.id)
+    const result = await api.conversations.send(conversation.id, sent, ids, review, mode)
     if (result.ok) return
     // Not sent: the text comes back so nothing is lost, unless the person already typed something new.
     setText((now) => (now ? now : sent))
@@ -244,6 +284,11 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
       // Nothing left this computer: the message stays in the box, with no "send anyway".
       sending.current = null
       setMaskFailed(true)
+    } else if (result.reason === 'busy') {
+      // Something else took the AI model first (an explanation started a moment ago): the line under
+      // the box says so once the state is fetched.
+      sending.current = null
+      void refreshNetwork()
     } else if (result.reason === 'no_model') {
       sending.current = null
       navigate('/models')
@@ -253,7 +298,7 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
   }
 
   const sample = sampleId ? STARTERS.find((x) => x.id === sampleId && x.example === text) : undefined
-  const canSend = !!text.trim() && !busy && !otherBusy && !disabled
+  const canSend = !!text.trim() && !busy && !waiting && !disabled
   const placeholder = disabled ? 'This project is archived' : isResource ? `Write a message for ${resourceName}` : isCompany ? 'Write a message for the company server' : currentModel ? 'Ask a question, or paste text to work on' : 'Choose an AI model to start'
 
   return (
@@ -445,7 +490,7 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
                       Stop
                     </Button>
                   ) : (
-                    <Tooltip content={otherBusy ? 'Another conversation is still being answered' : 'Send (Enter)'}>
+                    <Tooltip content={waiting ? waitingWords : 'Send (Enter)'}>
                       <button
                         onClick={() => void send()}
                         disabled={!canSend}
@@ -468,8 +513,8 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
               'Restore the project to carry on here.'
             ) : busy ? (
               'Answering. Stop ends it early and keeps what is written so far.'
-            ) : otherBusy ? (
-              'Another conversation is still being answered. You can send here when it finishes.'
+            ) : waiting ? (
+              `${waitingWords}. You can send here when it finishes.`
             ) : (
               <>
                 <Kbd>Enter</Kbd> to send

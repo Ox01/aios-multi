@@ -1,4 +1,4 @@
-# ADR 0018 — Build targets: one repository for every operating system
+# ADR 0019 — Build targets: one repository for every operating system
 
 **Status:** proposed · **Date:** 2026-12-07 · **Amends:** [ADR 0013](0013-platform-layer.md)
 

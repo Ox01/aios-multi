@@ -1,5 +1,5 @@
 """Compare two packaged builds of AIOS: which files the app installs, and which files each engine
-build ships (ADR 0018). Used to prove that a change to the build left a target's package as it
+build ships (ADR 0019). Used to prove that a change to the build left a target's package as it
 was, e.g. the multi-platform restructure (win-x64: nothing dropped or moved).
 
     uv run python tools/release/compare_packages.py <before> <after>

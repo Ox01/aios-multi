@@ -1,4 +1,4 @@
-# Reusable: build and test llama-server and whisper-server for one build target (ADR 0018).
+# Reusable: build and test llama-server and whisper-server for one build target (ADR 0019).
 # Called by ci.yml once per target. Runner and variants come from build/targets.json.
 #   llama-server from pinned source + patch, engine tests (D-03)
 #   whisper-server from pinned source + patch, voice engine tests (ADR 0016)

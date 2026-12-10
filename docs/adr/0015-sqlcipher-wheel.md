@@ -39,7 +39,7 @@ Separately, the frozen `backend.exe` creates and opens the encrypted store in
 - The Linux wheel is a different build, so Linux CI proves the code paths, not the shipped
   binary. The Windows jobs test the shipped one.
 
-**Amendment (2026-12-08, ADR 0018).** The same `sqlcipher3==0.6.4` wheel is used on every build
+**Amendment (2026-12-08, ADR 0019).** The same `sqlcipher3==0.6.4` wheel is used on every build
 target (`win-x64`, `macos-arm64`, `linux-x64`); `sqlcipher3-binary` is gone. The release publishes
 wheels for all three, each with SQLCipher 4.19.0 community statically linked: on Linux
 `PRAGMA cipher_version` returns `4.19.0 community`, and the macOS arm64 binary carries the same

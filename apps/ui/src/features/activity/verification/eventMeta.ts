@@ -60,8 +60,15 @@ export const EVENT_META: Record<EventType, EventMeta> = {
   shutdown: { label: 'Shutdown', icon: Power },
   knowledge_added: { label: 'Knowledge added', icon: FileUp },
   knowledge_removed: { label: 'Knowledge removed', icon: Trash2 },
+  knowledge_used: { label: 'Knowledge used', icon: Database },
+  knowledge_scope_changed: { label: 'Knowledge scope changed', icon: Database },
+  knowledge_check_started: { label: 'Knowledge check started', icon: Database },
+  knowledge_check_ended: { label: 'Knowledge check ended', icon: Database },
   skill_installed: { label: 'Skill installed', icon: Package },
   skill_removed: { label: 'Skill removed', icon: Trash2 },
+  skill_turned_on: { label: 'Skill turned on', icon: Power },
+  skill_turned_off: { label: 'Skill turned off', icon: Power },
+  skill_findings_deleted: { label: 'Skill findings deleted', icon: Trash2 },
   resource_linked: { label: 'Resource linked', icon: ArrowRightLeft },
   resource_unlinked: { label: 'Resource unlinked', icon: ArrowRightLeft },
   disclosure: { label: 'Disclosure', icon: ShieldAlert },
@@ -140,7 +147,8 @@ export function eventContext(e: EvidenceEvent, lookups: ContextLookups): string 
       const side = (v: unknown) => (v === 'company' ? 'Company' : v === 'resource' ? 'Linked AI model' : 'Local')
       const from = side(p.from)
       const to = side(p.to ?? e.provider)
-      const note = p.history_sent === true ? 'history sent' : 'nothing sent'
+      // history_sent (frozen evidence field) marks a move off this computer: nothing leaves at the move itself.
+      const note = p.history_sent === true ? 'history goes with the next message' : 'nothing sent'
       return `${conv ? `${conv} · ` : ''}${from} → ${to} · ${note}`
     }
     case 'export': {
@@ -188,6 +196,14 @@ export function eventContext(e: EvidenceEvent, lookups: ContextLookups): string 
       if (num(p.size_bytes)) parts.push(formatBytes(num(p.size_bytes)!))
       return parts.join(' · ')
     }
+    case 'knowledge_used':
+      return [str(p.kind), `${num(p.documents) ?? 0} documents`, `${num(p.passages) ?? 0} passages`, `${num(p.searched) ?? 0} searched`, `${num(p.not_searched) ?? 0} not searched`].filter(Boolean).join(' · ')
+    case 'knowledge_check_started':
+      return `${num(p.documents) ?? 0} files to check`
+    case 'knowledge_check_ended':
+      return `${str(p.status) ?? ''} · ${num(p.read) ?? 0} of ${num(p.documents) ?? 0} read · found in ${num(p.found_in) ?? 0}`
+    case 'knowledge_scope_changed':
+      return p.auto_use ? 'collection used automatically' : 'collection left out of automatic use'
     case 'knowledge_removed': {
       const n = num(p.documents) ?? 1
       return `${n} document${n === 1 ? '' : 's'} removed${str(p.collection) ? ` · ${str(p.collection)}` : ''} · originals untouched`
@@ -196,6 +212,12 @@ export function eventContext(e: EvidenceEvent, lookups: ContextLookups): string 
       return [str(p.skill) ?? 'Skill', str(p.publisher), p.version ? `v${String(p.version)}` : undefined, str(p.licence)].filter(Boolean).join(' · ')
     case 'skill_removed':
       return `${str(p.skill) ?? 'Skill'} · removed`
+    case 'skill_turned_on':
+      return `${str(p.skill) ?? str(p.skill_id) ?? 'Skill'} · turned on`
+    case 'skill_turned_off':
+      return `${str(p.skill) ?? str(p.skill_id) ?? 'Skill'} · turned off, checks stopped`
+    case 'skill_findings_deleted':
+      return `${str(p.skill) ?? str(p.skill_id) ?? 'Skill'} · kept findings deleted, none recorded here`
     case 'resource_linked':
       return `${[str(p.resource) ?? 'Resource', str(p.provider)].filter(Boolean).join(' · ')} · linked, nothing sent`
     case 'resource_unlinked':

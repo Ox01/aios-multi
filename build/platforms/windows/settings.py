@@ -1,4 +1,4 @@
-"""Windows build settings (ADR 0018): what the shared build tools need to know about Windows.
+"""Windows build settings (ADR 0019): what the shared build tools need to know about Windows.
 
 Loaded by path through ``targets.platform_settings(target)`` (``build/`` is not a package), by
 build/engines/build.py, tools/smoke_backend.py and the CI outputs of build/targets.py.

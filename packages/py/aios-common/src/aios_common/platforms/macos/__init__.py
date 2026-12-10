@@ -1,9 +1,9 @@
-"""macOS on Apple silicon: being ported, not shipped yet (ADR 0018).
+"""macOS on Apple silicon: being ported, not shipped yet (ADR 0019).
 
 Data in ~/Library/Application Support/AIOS, keys in the login Keychain, hardware from sysctl
 (``hardware``), the GPU build is Metal. Child processes start as on every POSIX system
 (``posix``). Nothing kills them yet when the backend is killed outright: the base job does
-nothing, and orphans are ended at the next start (IPC-52; IPC-50 on POSIX is ADR 0018, D1).
+nothing, and orphans are ended at the next start (IPC-52; IPC-50 on POSIX is ADR 0019, D1).
 """
 
 import os

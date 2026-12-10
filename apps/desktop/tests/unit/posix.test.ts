@@ -20,7 +20,7 @@ async function until(cond: () => boolean, timeoutMs = 5_000): Promise<void> {
   }
 }
 
-describe.skipIf(process.platform === "win32")("POSIX process group stop (ADR 0018)", () => {
+describe.skipIf(process.platform === "win32")("POSIX process group stop (ADR 0019)", () => {
   it("stops the backend and every process it started", async () => {
     const { stopProcessGroup } = await import("../../src/main/platform/posix.js");
     // A parent that starts a child of its own, like the dev launcher's python starting the backend.

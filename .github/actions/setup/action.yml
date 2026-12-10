@@ -17,6 +17,13 @@ runs:
     - if: inputs.python == 'true'
       shell: bash
       run: uv sync --frozen --all-packages --all-extras
+    # The job installs everything once above; `uv run` then uses that environment as it is.
+    # Without this, each `uv run` checks the project again and fetches the spaCy model wheel
+    # (a direct GitHub release URL) every time, so a GitHub download outage (503/504) failed steps
+    # whose packages were already installed.
+    - if: inputs.python == 'true'
+      shell: bash
+      run: echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
     - if: inputs.node == 'true'
       uses: pnpm/action-setup@v4                 # version from package.json "packageManager"
     - if: inputs.node == 'true'

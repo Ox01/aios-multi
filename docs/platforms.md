@@ -1,7 +1,7 @@
 # Platforms: one repository, every operating system
 
 AIOS ships for **Windows 10 and 11**. macOS (Apple silicon) and Linux are being ported from the
-same repository ([ADR 0018](adr/0018-build-targets.md)). Everything that depends on the operating
+same repository ([ADR 0019](adr/0019-build-targets.md)). Everything that depends on the operating
 system lives in two kinds of place, and tests fail if it appears anywhere else:
 
 - **Platform layers**, one per language, for the code that runs (ADR 0013).
@@ -86,7 +86,10 @@ card and system memory are one budget there.
    - `keyring_backend`: for example `keyring.backends.macOS.Keyring`, or the Secret Service backend on Linux;
    - `gpu_build`: the engine build for the graphics card, as in `build/targets.json`;
    - engine processes: `exe_suffix`, `child_env` (minimal environment, IPC-32), `kill_on_close_job`
-     (the engine dies with the backend, IPC-50; Windows uses a Job Object) and `orphan_parent_pid` (IPC-52).
+     (the engine dies with the backend, IPC-50; Windows uses a Job Object) and `orphan_parent_pid` (IPC-52);
+   - `network_reader` (Network security, ADR 0018): the base reads connections and listening ports;
+     the firewall and shared folders are "Could not check" until the OS reads them too
+     (Windows: `platforms/windows/network.py`).
 
    Register it in `_BY_SYS_PLATFORM` and `_BY_ID` in `platforms/__init__.py`.
 3. **Electron main:** add `src/main/platform/<os>.ts` implementing `DesktopPlatform`:

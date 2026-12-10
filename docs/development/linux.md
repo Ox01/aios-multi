@@ -41,8 +41,8 @@ uv python install 3.12
 ## 2. Get the code and install dependencies
 
 ```bash
-git clone https://github.com/tryaios-dev/aios-windows.git
-cd aios-windows
+git clone https://github.com/tryaios-dev/aios-desktop.git
+cd aios-desktop
 
 uv sync --frozen --all-packages --all-extras    # Python 3.12 + packages exactly from uv.lock
 pnpm install --frozen-lockfile                  # Node packages exactly from pnpm-lock.yaml (includes Electron)
@@ -87,7 +87,7 @@ uv run python tools/smoke_backend.py
 
 The smoke test checks that the evidence writer starts and enforces its token, and that the
 backend program starts and then refuses this OS with the platform error, as it must until Linux
-ships. There is no installer for Linux yet: the package formats are an open decision (ADR 0018,
+ships. There is no installer for Linux yet: the package formats are an open decision (ADR 0019,
 D3), so do not run `pnpm package:linux`.
 
 ## Troubleshooting

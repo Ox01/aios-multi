@@ -1,4 +1,4 @@
-"""Package AIOS for one build target (ADR 0018): engines, backend, UI, installer, SBOM.
+"""Package AIOS for one build target (ADR 0019): engines, backend, UI, installer, SBOM.
 
     uv run python build/package.py [--target win-x64] [--skip-engines]
     pnpm package            # this machine's target

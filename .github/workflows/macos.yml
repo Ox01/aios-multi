@@ -112,7 +112,10 @@ jobs:
   # macOS's packages open on Linux and Windows.
   cross-os:
     needs: checks
-    if: ${{ !cancelled() && needs.checks.result != 'skipped' }}
+    # Only after the checks job ran on a Mac (it uploads cross-os-macOS even when a test in it
+    # fails). When GitHub cancels it for want of a macOS runner there is nothing to open, and
+    # this job would fail on the missing artefact instead of showing the cancelled one.
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || needs.checks.result == 'failure') }}
     strategy:
       fail-fast: false
       matrix:

@@ -34,7 +34,10 @@ export const windows: DesktopPlatform = {
   // would leave the backend running. taskkill /T stops the whole tree.
   stopProcessTree(child) {
     if (child.pid === undefined || child.exitCode !== null) return Promise.resolve();
-    const result = spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
+    const result = spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+      windowsHide: true,
+      timeout: 10_000, // never hold up quitting for good
+    });
     if (result.status !== 0) child.kill();
     return Promise.resolve(); // taskkill returns once the tree is stopped
   },

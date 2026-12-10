@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(import.meta.dirname, "../src");
 // Sample data of the browser simulation describes a sample Windows machine; that is fine.
-const ALLOWED = [path.join(SRC, "lib", "platform"), path.join(SRC, "bridge", "sim")];
+// Folders, with their separator: src/lib/platformText.ts is not inside src/lib/platform/.
+const ALLOWED = [path.join(SRC, "lib", "platform"), path.join(SRC, "bridge", "sim")].map((d) => d + path.sep);
+const allowed = (file: string) => ALLOWED.some((dir) => file.startsWith(dir));
 const OS_WORDING = new RegExp(
   [
     /Credential Manager|LOCALAPPDATA|BitLocker|Setup\.exe|["`]Windows|Windows (user|account|sign-in|settings|build)\b/,
@@ -27,12 +29,18 @@ function files(dir: string): string[] {
 describe("platform wording", () => {
   it("keeps OS wording in src/lib/platform/", () => {
     const offenders = files(SRC)
-      .filter((f) => !ALLOWED.some((a) => f.startsWith(a)))
+      .filter((f) => !allowed(f))
       .flatMap((f) =>
         readFileSync(f, "utf8")
           .split(/\r?\n/)
           .flatMap((line, i) => (OS_WORDING.test(line) ? [`${path.relative(SRC, f)}:${i + 1}`] : [])),
       );
     expect(offenders).toEqual([]);
+  });
+
+  it("allows only what is inside the folders, not files whose names start the same", () => {
+    expect(allowed(path.join(SRC, "lib", "platform", "macos.ts"))).toBe(true);
+    expect(allowed(path.join(SRC, "lib", "platformText.ts"))).toBe(false);
+    expect(allowed(path.join(SRC, "bridge", "simulated.ts"))).toBe(false);
   });
 });

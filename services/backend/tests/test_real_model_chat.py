@@ -7,6 +7,7 @@ AIOS_TEST_MODEL (a small GGUF) are set, as in the CI engine jobs.
 """
 
 import dataclasses
+import faulthandler
 import json
 import os
 import threading
@@ -163,7 +164,9 @@ def _stop(real: TestClient, conv: str, sent: dict[str, Any]) -> None:
 
     stopped = real.post(f"/conversations/{conv}/stop")
     worker.join(10)
-    assert not worker.is_alive()
+    if worker.is_alive():  # where every thread waits, in the failure's captured stderr
+        faulthandler.dump_traceback(all_threads=True)
+    assert not worker.is_alive(), f"the answer did not end; Stop answered {stopped.status_code}"
     assert stopped.status_code == 200, stopped.text
     assert stopped.json()["status"] == "stopped" and stopped.json()["content"].strip()
 

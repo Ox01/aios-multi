@@ -7,8 +7,11 @@ AIOS_TEST_MODEL (a small GGUF) are set, as in the CI engine jobs.
 """
 
 import dataclasses
+import faulthandler
+import gc
 import json
 import os
+import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -163,9 +166,30 @@ def _stop(real: TestClient, conv: str, sent: dict[str, Any]) -> None:
 
     stopped = real.post(f"/conversations/{conv}/stop")
     worker.join(10)
-    assert not worker.is_alive()
+    if worker.is_alive():  # where every thread waits, in the failure's captured stderr
+        faulthandler.dump_traceback(all_threads=True)
+        _print_streams()
+    assert not worker.is_alive(), f"the answer did not end; Stop answered {stopped.status_code}"
     assert stopped.status_code == 200, stopped.text
     assert stopped.json()["status"] == "stopped" and stopped.json()["content"].strip()
+
+
+def _print_streams() -> None:
+    """Each answer stream still alive: whether Stop reached it, what it did to each connection,
+    and the state of the socket its response reads from (no content)."""
+    for s in [o for o in gc.get_objects() if isinstance(o, engine_client.Streamed)]:
+        resp = s._response
+        stream = getattr(resp, "extensions", {}).get("network_stream") if resp else None
+        get = getattr(stream, "get_extra_info", None)
+        state = {
+            "aborted": s.aborted,
+            "inner": s._inner is not None,
+            "report": s.stop_report,
+            "response_closed": getattr(resp, "is_closed", None),
+            "socket": repr(get("socket")) if callable(get) else None,
+            "network_socket": repr(s._network.get_extra_info("socket")) if s._network else None,
+        }
+        sys.stderr.write(f"stream: {state}\n")
 
 
 def _check_stopped_and_ask_again(real: TestClient, conv: str) -> None:

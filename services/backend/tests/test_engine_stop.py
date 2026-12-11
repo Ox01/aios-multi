@@ -36,7 +36,10 @@ def quiet_engine(send: bytes) -> Iterator[Engine]:
     stop = threading.Event()
 
     def serve() -> None:
-        conn, _ = server.accept()
+        try:
+            conn, _ = server.accept()
+        except OSError:  # closed before any request came (Stop before sending)
+            return
         with conn:
             conn.recv(65536)
             if send:

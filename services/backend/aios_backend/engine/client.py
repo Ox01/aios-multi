@@ -10,6 +10,7 @@ server's ``reasoning_content`` is ignored, and any ``<think>`` block that still 
 """
 
 import contextlib
+import errno
 import json
 import socket
 import time
@@ -79,6 +80,8 @@ class Streamed:
         self._network: Any = None
         self._inner: Streamed | None = None
         self.aborted = False
+        # What ``abort`` did to each connection, as short codes (no content): for diagnosis.
+        self.stop_report: list[str] = []
 
     def __iter__(self) -> "Streamed":
         return self
@@ -105,7 +108,9 @@ class Streamed:
         if self._response is None or not getattr(self._response, "is_closed", True):
             response_stream = getattr(self._response, "extensions", {}).get("network_stream")
             for stream in (response_stream, self._network):
-                _shut_down(stream)
+                self.stop_report.append(_shut_down(stream))
+        else:
+            self.stop_report.append("finished")
         for part in (self._response, self._client):
             if part is not None:
                 # Already closed, or closing from this thread is refused: nothing more to do.
@@ -119,13 +124,18 @@ class Streamed:
             self._network = info.get("return_value")
 
 
-def _shut_down(stream: Any) -> None:
-    """Shut down the socket under an httpcore network stream, if it has one and it is open."""
+def _shut_down(stream: Any) -> str:
+    """Shut down the socket under an httpcore network stream, if it has one and it is open.
+    Returns what happened as a short code: "shut", "no_socket" or the OSError's errno name."""
     get = getattr(stream, "get_extra_info", None)
     sock = get("socket") if callable(get) else None
-    if isinstance(sock, socket.socket):
-        with contextlib.suppress(OSError):
-            sock.shutdown(socket.SHUT_RDWR)
+    if not isinstance(sock, socket.socket):
+        return "no_socket"
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError as exc:
+        return errno.errorcode.get(exc.errno or 0, "oserror")
+    return "shut"
 
 
 def _usage(event: dict[str, object]) -> tuple[int, int] | None:

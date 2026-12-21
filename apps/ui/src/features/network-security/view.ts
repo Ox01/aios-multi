@@ -5,17 +5,20 @@
  * Every sentence the skill shows is written here or in ./words.ts, and the OS's own names come from
  * `@/lib/platform`. The steps are what a person does in the OS: AIOS changes nothing.
  */
-import type { NetworkFinding as LiveFinding, NetworkSnapshot as LiveSnapshot } from '@aios/bridge-contract'
-import { network } from '@/lib/platform'
+import type { NetworkAdmin, NetworkFinding as LiveFinding, NetworkSnapshot as LiveSnapshot } from '@aios/bridge-contract'
+import { pluralise, relativeTime } from '@/lib/format'
+import { platform } from '@/lib/platform'
 import type { ConnectedProgram, FindingSubject, ListeningProgram, NetworkAddress, NetworkFinding, NetworkSnapshot, SharedFolder, UncheckedItem } from '@/lib/types'
 import { addressWords, CHECK_PARTS, COULD_NOT_CHECK, LISTENING_MEANS, PLACE, placesWords } from './words'
 
 type LiveProgram = NonNullable<LiveFinding['program']>
 type LiveShare = NonNullable<LiveFinding['share']>
 type LiveAccess = NonNullable<LiveShare['file_access']>[number]
+type LiveBurst = NonNullable<LiveFinding['burst']>
+type LiveFileBurst = NonNullable<LiveFinding['file_burst']>
+type LivePattern = NonNullable<LiveFinding['pattern']>
 
-/** The OS's own names, read on each use: the OS is chosen before the first render, after modules load. */
-const N = network
+const N = platform.network
 
 /** Ports used to reach a computer from outside, as a person would name what listens there. */
 const PORT_NAMES: Record<number, string> = {
@@ -24,9 +27,7 @@ const PORT_NAMES: Record<number, string> = {
   23: 'Remote sign-in (Telnet)',
   139: 'File sharing',
   445: 'File sharing',
-  get 3389() {
-    return N.remoteDesktop
-  },
+  3389: N.remoteDesktop,
   5900: 'Screen sharing (VNC)',
   5985: 'Remote management',
   5986: 'Remote management',
@@ -97,14 +98,18 @@ function share(s: LiveShare): SharedFolder {
 
 /* ---------------- Could not check ---------------- */
 
-const partLabel = (id: (typeof CHECK_PARTS)[number]['id']): string => CHECK_PARTS.find((p) => p.id === id)?.label ?? id
+const PART_LABEL: Record<LiveSnapshot['unchecked'][number]['part'], string> = {
+  ...(Object.fromEntries(CHECK_PARTS.map((p) => [p.id, p.label])) as Record<(typeof CHECK_PARTS)[number]['id'], string>),
+  logs: `${platform.os}'s own logs`,
+}
 
 function uncheckedWhat(u: LiveSnapshot['unchecked'][number]): string {
-  if (!u.item) return partLabel(u.part)
+  if (!u.item) return PART_LABEL[u.part]
+  if (u.part === 'logs') return N.admin.logs[u.item as keyof typeof N.admin.logs] ?? PART_LABEL.logs
   if (u.part === 'firewall') {
     if (u.item === 'other_firewalls') return 'Whether another firewall is on'
     const network = N.networks[u.item as keyof typeof N.networks]
-    return network ? `${N.firewall}, ${network.toLowerCase()}` : partLabel('firewall')
+    return network ? `${N.firewall}, ${network.toLowerCase()}` : PART_LABEL.firewall
   }
   if (u.part === 'sharing') return `Who can open the ${u.item} folder`
   return u.item
@@ -257,6 +262,117 @@ function shareFinding(f: LiveFinding, s: LiveShare): Words {
   }
 }
 
+/* ---------------- Version 2: from the OS's own logs ---------------- */
+
+/** How a sign-in was tried, by the OS's logon type. */
+const SIGN_IN_HOW: Record<number, string> = {
+  3: 'File sharing or another sign-in over the network',
+  8: 'A sign-in over the network with the password sent in clear',
+  10: N.remoteDesktop,
+}
+
+const fromWhere = (b: LiveBurst) => (b.place === 'local_network' ? 'one device on your network' : b.place === 'internet' ? 'one address on the internet' : 'another computer')
+
+const burstFacts = (b: LiveBurst) => [
+  ...(b.source ? [{ k: 'From', v: `${b.source} (${b.place ? PLACE[b.place] : 'Not given'})`, mono: true }] : []),
+  { k: 'When', v: `${relativeTime(b.ended_at)}, over ${pluralise(b.minutes, 'minute')}` },
+]
+
+const FIND_DEVICE = 'Find the device with this address: your router lists the devices connected to it, by address and name.'
+const ASK = 'Not sure what it is? Ask whoever looks after this computer or your network.'
+
+function failedSignIns(b: LiveBurst): Words {
+  const types = b.logon_types ?? []
+  const how = types.map((t) => SIGN_IN_HOW[t]).filter(Boolean)
+  const local = b.place === 'local_network'
+  const steps: string[] = []
+  if (local) steps.push(FIND_DEVICE)
+  if (types.includes(10)) steps.push(`${N.remoteDesktop} not needed? Switch it off in ${N.remoteDesktopPage}.`)
+  if (types.includes(3)) steps.push(`File sharing not needed? Switch ${N.fileSharing} off in ${N.sharingPage}.`)
+  steps.push(`Make sure your account has a long password, not only a PIN, in ${N.admin.signInPage}.`, ASK)
+  return {
+    subject: 'sign_in',
+    sentence: `${b.count} failed sign-in attempts to this computer in ${pluralise(b.minutes, 'minute')}, from ${fromWhere(b)}.`,
+    first_step: local ? 'Find that device.' : 'Switch off what lets other computers sign in, if you do not use it.',
+    facts: [
+      { k: 'Failed attempts', v: String(b.count) },
+      ...burstFacts(b),
+      ...(b.workstation ? [{ k: 'The name it gave itself', v: b.workstation, mono: true }] : []),
+      { k: 'How', v: how.length ? how.join('; ') : 'Over the network' },
+      { k: 'Names tried that are not accounts here', v: `${b.unknown_accounts ?? 0} of ${b.count}` },
+    ],
+    why: 'Someone or something tried to sign in to this computer from another device, many times in a short time. A wrong password now and then is normal. This many from one place in minutes is not how a person signs in.',
+    certain: `${platform.os} noted these failed sign-ins, from this address, at this time.`,
+    not_verified: 'who or what was behind them, and whether a later attempt worked. AIOS reads failed sign-ins only, and never the names typed.',
+    steps,
+    rows: [],
+  }
+}
+
+/** Desktop, Documents and Pictures, as a list in words. */
+function foldersWords(folders: LiveFileBurst['folders']): string {
+  const names = folders.map((f) => N.admin.folders[f])
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? 'your folders')
+}
+
+const logProgram = (path: string | null, name: string) => (path ? fileName(path) : name)
+
+function folderBurst(b: LiveFileBurst): Words {
+  const file = logProgram(b.program_path, b.program_name)
+  return {
+    subject: 'files',
+    sentence: `${b.count} files in ${foldersWords(b.folders)} were changed within ${pluralise(b.minutes, 'minute')} by one program, ${file}.`,
+    first_step: 'Check the program. Do not know it? Go offline and ask for help.',
+    facts: [
+      { k: 'Program', v: file, mono: true },
+      { k: 'Folder', v: folderOf(b.program_path), mono: true },
+      { k: 'Where', v: foldersWords(b.folders) },
+      { k: 'Files made or overwritten', v: String(b.made) },
+      { k: 'Files deleted', v: String(b.deleted) },
+      { k: 'When', v: `${relativeTime(b.ended_at)}, over ${pluralise(b.minutes, 'minute')}` },
+    ],
+    why: 'Programs rarely change this many of your files at once. Copying, moving or syncing a folder can do it. So can a harmful program that scrambles files so they can no longer be opened.',
+    certain: `${platform.os} noted these file changes by this program, at this time.`,
+    not_verified: 'what changed inside the files, and whether they still open. AIOS keeps only how many files changed, never their names.',
+    steps: [
+      'Were you copying, moving or syncing files just then? Then this is most likely that.',
+      `Open a few files you changed recently in ${foldersWords(b.folders)} and check that they still open.`,
+      'If they do not open, or you do not know the program: switch off Wi-Fi or unplug the network cable, and ask whoever looks after this computer before you do anything else.',
+      ...STEPS_FIND_PROGRAM(file).slice(0, 2),
+    ],
+    rows: [],
+  }
+}
+
+function knownPattern(p: LivePattern): Words {
+  const file = logProgram(p.program_path, p.program_name)
+  const where = [
+    ...(p.site ? [{ k: 'Site', v: p.site, mono: true }] : []),
+    ...(p.address ? [{ k: 'Address and port', v: p.port ? `${p.address}:${p.port}` : p.address, mono: true }] : []),
+  ]
+  return {
+    subject: 'pattern',
+    sentence: `${file} ${N.admin.patterns[p.group]}`,
+    first_step: 'Find out what the program is.',
+    facts: [
+      { k: 'Program', v: file, mono: true },
+      { k: 'Folder', v: folderOf(p.program_path), mono: true },
+      ...where,
+      { k: 'Times seen', v: String(p.count ?? 1) },
+      { k: 'Rule', v: p.title },
+      { k: 'Rule by', v: `${p.author} (SigmaHQ, Detection Rule License 1.1)` },
+    ],
+    why: 'This matches a rule that security researchers wrote and share openly (SigmaHQ), reviewed for AIOS. It looks for something ordinary programs rarely do. It can also match a tool you use on purpose.',
+    certain: `${platform.os} noted the program doing this.`,
+    not_verified: 'why it did it, or what it sent. AIOS does not read what a program sends.',
+    steps: [
+      'Do you use this on purpose, such as a remote-support tool you installed yourself? Then you can leave it.',
+      ...STEPS_FIND_PROGRAM(file),
+    ],
+    rows: [],
+  }
+}
+
 const UNKNOWN: Words = {
   subject: 'program' as FindingSubject,
   sentence: 'Something the last check flagged.',
@@ -275,7 +391,21 @@ export function findingView(f: LiveFinding): NetworkFinding {
   else if (f.kind === 'listening_on_network' && f.program) words = listeningOnNetwork(f, f.program)
   else if (f.kind === 'firewall_off') words = firewallOff(f)
   else if ((f.kind === 'share_new' || f.kind === 'share_unchecked') && f.share) words = shareFinding(f, f.share)
+  else if (f.kind === 'failed_sign_ins' && f.burst) words = failedSignIns(f.burst)
+  else if (f.kind === 'folder_burst' && f.file_burst) words = folderBurst(f.file_burst)
+  else if (f.kind === 'known_pattern' && f.pattern) words = knownPattern(f.pattern)
   return { id: f.id, label: f.label, first_seen: f.first_seen, last_seen: f.last_seen, ...words }
 }
 
 export { PLACE }
+
+/** The administrator card's line of watched folders: which ones, or why none (F9). */
+export function adminFolders(admin: NetworkAdmin): string {
+  if (admin.folders_off) return N.admin.foldersOff[admin.folders_off]
+  const names = (admin.folders ?? []).map((f) => N.admin.folders[f])
+  const unread = (admin.folders_unread ?? []).map((f) => `${N.admin.folders[f]} ${N.admin.foldersUnread}`)
+  if (!names.length && !unread.length) return 'None found'
+  if (!unread.length) return names.join(', ')
+  // Each "not watched" line ends with its own full stop, so join with a space.
+  return [names.length ? `${names.join(', ')}.` : '', ...unread].filter(Boolean).join(' ')
+}

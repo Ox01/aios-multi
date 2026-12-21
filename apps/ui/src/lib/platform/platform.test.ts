@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PLATFORM_TEXT, platform, selectPlatform } from ".";
 
 afterEach(() => {
@@ -43,6 +43,21 @@ describe("platform wording", () => {
     expect(mod.platform.id).toBe("windows");
     expect(selectPlatform("generic").id).toBe("windows");
     expect(mod.platform.id).toBe("windows");
+  });
+
+  it("starts with the OS Electron main gave the window, before any screen module loads", async () => {
+    // The preload passes it as window.aios.platform (main's --aios-platform launch argument).
+    vi.resetModules();
+    const w = window as unknown as { aios?: { platform?: string } };
+    w.aios = { platform: "macos" };
+    try {
+      const fresh = await import(".");
+      expect(fresh.platform.id).toBe("macos");
+      expect(fresh.platform.network.fileExplorer).toBe("Finder");
+    } finally {
+      delete w.aios;
+      vi.resetModules();
+    }
   });
 
   it("names the shortcuts, the verifier command and the GPU build", () => {

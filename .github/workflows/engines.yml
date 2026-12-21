@@ -1,4 +1,4 @@
-# Reusable: build and test llama-server and whisper-server for one build target (ADR 0019).
+# Reusable: build and test llama-server and whisper-server for one build target (ADR 0022).
 # Called by ci.yml once per target. Runner and variants come from build/targets.json.
 #   llama-server from pinned source + patch, engine tests (D-03)
 #   whisper-server from pinned source + patch, voice engine tests (ADR 0016)
@@ -44,6 +44,7 @@ env:
 jobs:
   target:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       runner: ${{ steps.t.outputs.runner }}
       platform: ${{ steps.t.outputs.platform }}
@@ -51,7 +52,7 @@ jobs:
       gpu: ${{ steps.t.outputs.gpu }}
       variants: ${{ inputs.variants || steps.t.outputs.variants }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - id: t
         run: python3 build/targets.py --github "${{ inputs.target }}" >> "$GITHUB_OUTPUT"
 
@@ -66,11 +67,12 @@ jobs:
         engine: [llama, whisper]
         variant: ${{ fromJSON(needs.target.outputs.variants) }}
     runs-on: ${{ needs.target.outputs.runner }}
+    timeout-minutes: 60
     env:
       OUT: ${{ github.workspace }}/build/out
       EXE: ${{ needs.target.outputs.exe }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
         with: { node: "false" }
       - uses: ./.github/actions/setup-native
@@ -118,7 +120,7 @@ jobs:
         working-directory: services/backend
         run: uv run pytest -v tests/test_voice.py
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: ${{ inputs.target }}-${{ matrix.engine }}-${{ matrix.variant }}
           path: |
@@ -131,6 +133,7 @@ jobs:
     if: inputs.one_job
     name: all
     runs-on: ${{ needs.target.outputs.runner }}
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -139,14 +142,18 @@ jobs:
       EXE: ${{ needs.target.outputs.exe }}
       VARIANTS: ${{ join(fromJSON(needs.target.outputs.variants), ' ') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
         with: { node: "false" }
       - uses: ./.github/actions/setup-native        # the same toolchain serves both engines
         with: { engine: llama, variant: "${{ needs.target.outputs.gpu }}" }
       # build.py builds each listed variant from one checkout of the pinned source.
-      - run: uv run python build/engines/build.py llama $VARIANTS --target ${{ inputs.target }}
-      - run: uv run python build/engines/build.py whisper $VARIANTS --target ${{ inputs.target }}
+      - run: |
+          read -ra variants <<<"$VARIANTS"
+          uv run python build/engines/build.py llama "${variants[@]}" --target "${{ inputs.target }}"
+      - run: |
+          read -ra variants <<<"$VARIANTS"
+          uv run python build/engines/build.py whisper "${variants[@]}" --target "${{ inputs.target }}"
 
       - name: Fetch test models
         run: |
@@ -193,14 +200,14 @@ jobs:
         working-directory: services/backend
         run: uv run pytest -v tests/test_voice.py
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: ${{ inputs.target }}-llama-all
           path: |
             build/out/llama/
             !build/out/llama/release.txt
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: ${{ inputs.target }}-whisper-all
           path: |

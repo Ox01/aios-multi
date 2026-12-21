@@ -63,6 +63,21 @@ def latest_benchmark(session: Session) -> Benchmark | None:
     return session.scalars(select(Benchmark).order_by(Benchmark.id.desc()).limit(1)).first()
 
 
+def latest_benchmark_per_build(session: Session) -> list[Benchmark]:
+    """The latest speed test on each engine build (cpu, and the GPU build: vulkan, or metal on
+    Apple silicon), oldest first."""
+    found = [
+        session.scalars(
+            select(Benchmark)
+            .where(Benchmark.engine_build == build)
+            .order_by(Benchmark.id.desc())
+            .limit(1)
+        ).first()
+        for build in ("cpu", "vulkan", "metal")
+    ]
+    return sorted((b for b in found if b is not None), key=lambda b: b.id)
+
+
 # ------------------------------------------------------------------ downloads
 def downloads(session: Session) -> Sequence[ModelDownload]:
     return session.scalars(select(ModelDownload).order_by(ModelDownload.started_at)).all()

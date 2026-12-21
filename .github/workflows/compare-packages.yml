@@ -1,6 +1,6 @@
 # Compare two packaged builds (Actions > compare-packages > Run workflow): which files the app
 # installs and which files each engine build ships, e.g. a branch against main before merging a
-# build change (ADR 0019). Inputs: the run id and artefact name of each package (package.yml
+# build change (ADR 0022). Inputs: the run id and artefact name of each package (package.yml
 # uploads them as aios-<target>-unsigned). Fails if a file the earlier build installed is missing.
 name: compare-packages
 
@@ -19,10 +19,11 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest   # 7-Zip unpacks the NSIS installer here too
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with: { name: "${{ inputs.before_artifact }}", run-id: "${{ inputs.before_run }}", github-token: "${{ github.token }}", path: before }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with: { name: "${{ inputs.after_artifact }}", run-id: "${{ inputs.after_run }}", github-token: "${{ github.token }}", path: after }
       - run: python3 tools/release/compare_packages.py before after

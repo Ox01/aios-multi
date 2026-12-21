@@ -1,4 +1,4 @@
-# CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0019, build/targets.json).
+# CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0022, build/targets.json).
 #   lint + unit tests on Linux AND Windows   (B-02 step one; M-23: never Windows-only Python)
 #   macOS: macos.yml (only with the ci:macos label on a pull request)
 #   per target, engines.yml: llama-server and whisper-server from pinned source + patch, engine
@@ -6,6 +6,10 @@
 #   per target, package.yml: backend + evidence writer build and smoke test (B-03 / AC-23,
 #     D-01 / AC-10), and the installer where the target has packaging (B-02 step two)
 #   dependency scan                          (B-05)
+#   workflow files and shell scripts linted  (actionlint, ShellCheck)
+#   a failed nightly run opens or updates one issue (nightly-alert)
+# Every job has a time limit and every action is pinned to a commit (tests/security/test_ci_workflows.py);
+# Dependabot proposes action updates (.github/dependabot.yml).
 # A red run blocks the merge once `main` has a ruleset requiring these checks
 # (docs/github-setup.md, tools/github/main-ruleset.json). Signing happens only in release.yml.
 name: ci
@@ -30,8 +34,9 @@ permissions:
 jobs:
   py-lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
         with: { node: "false" }
       - run: uv lock --check                       # pyproject changed without relocking -> fail
@@ -47,6 +52,7 @@ jobs:
       - run: uv run python tools/contracts/gen_project_packages.py --check      # golden project packages current (J-02)
       - run: uv run python tools/contracts/gen_recovery_reference.py --check    # reference Recovery Package current (E-03)
       - run: uv run python tools/contracts/gen_model_catalogue_vectors.py --check  # model catalogue golden vectors current (A-03)
+      - run: uv run python tools/sigma/gen_known_patterns.py --check   # Network security checks made from the reviewed Sigma rules (F10)
 
   py-unit:
     strategy:
@@ -54,16 +60,18 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]          # macOS: macos.yml
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
         with: { node: "false" }
       - run: uv run python tools/run_tests.py
 
   ts-lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup              # unlocked dependency -> fail
         with: { python: "false" }
       - run: pnpm typecheck
@@ -75,8 +83,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]          # macOS: macos.yml
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
         with: { python: "false" }
       - run: pnpm test
@@ -88,8 +97,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]          # macOS: macos.yml
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
       - run: pnpm test:e2e
       - if: runner.os == 'Windows'                # M-03: the real app in a real window (needs a display)
@@ -123,7 +133,7 @@ jobs:
       target: linux-x64
       package: false                             # backend build and smoke test only, until Linux has packaging
 
-  # Packages made on one OS open on another (ADR 0019): each OS makes a backup and a Project
+  # Packages made on one OS open on another (ADR 0022): each OS makes a backup and a Project
   # Package (services/backend/tests/test_cross_os.py), then each opens the others'. macOS joins in
   # macos.yml.
   cross-os-make:
@@ -132,14 +142,15 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
         with: { node: "false" }
       - working-directory: services/backend
         env: { AIOS_CROSS_OS_OUT: "${{ runner.temp }}/cross-os/${{ runner.os }}" }
         run: uv run pytest -v tests/test_cross_os.py -k made_here
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: cross-os-${{ runner.os }}
           path: ${{ runner.temp }}/cross-os
@@ -152,11 +163,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
         with: { node: "false" }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with: { pattern: cross-os-*, path: "${{ runner.temp }}/cross-os", merge-multiple: true }
       - working-directory: services/backend
         env: { AIOS_CROSS_OS_IN: "${{ runner.temp }}/cross-os" }
@@ -164,8 +176,9 @@ jobs:
 
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
       - name: Python dependency scan (exceptions record applies)
         run: uv run python tools/release/dependency_scan.py
@@ -174,10 +187,61 @@ jobs:
           pnpm audit --prod --json > pnpm-audit.json || true
           node tools/release/check-npm-audit.mjs pnpm-audit.json
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: dependency-scan
           path: |
             build/out/scan/
             pnpm-audit.json
           retention-days: 14
+
+  workflow-lint:                                 # workflow files (actionlint) and shell scripts (ShellCheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - run: command -v shellcheck || (sudo apt-get update && sudo apt-get install -y shellcheck)
+      - name: actionlint (pinned release, checksum checked; runs ShellCheck on every run block)
+        run: |
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+      - name: ShellCheck on every committed shell script (*.sh, or a sh/bash first line)
+        run: |
+          scripts=()
+          while IFS= read -r f; do
+            case "$f" in
+              *.sh | *.bash) scripts+=("$f") ;;
+              *) if head -n1 "$f" 2>/dev/null | grep -qE '^#!.*[/ ](ba)?sh$'; then scripts+=("$f"); fi ;;
+            esac
+          done < <(git ls-files)
+          if [ "${#scripts[@]}" -eq 0 ]; then echo "no shell scripts"; exit 0; fi
+          printf '%s\n' "${scripts[@]}"
+          shellcheck "${scripts[@]}"
+
+  nightly-alert:                                 # a failed nightly run opens one issue, or comments on it
+    needs: [py-lint, py-unit, ts-lint, ts-unit, e2e, engines-win-x64, engines-linux-x64, package-win-x64, package-linux-x64, cross-os-make, cross-os, audit, workflow-lint]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the "Nightly CI failed on main" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nightly CI failed on main"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number' | head -n1)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "The nightly CI run on main failed: $RUN_URL. Close this issue once main is green again."
+          fi

@@ -44,7 +44,7 @@ AIOS ships for Windows. macOS (Apple silicon) and Linux are being ported from th
 everything OS-specific sits behind one platform layer per language (Python, Electron main, UI
 wording) and one build folder per OS (`build/platforms/<os>/`), and every build tool works per
 build target (`build/targets.json`); see [docs/platforms.md](docs/platforms.md) and
-[ADR 0019](docs/adr/0019-build-targets.md).
+[ADR 0022](docs/adr/0022-build-targets.md).
 
 ## Getting started
 
@@ -57,7 +57,8 @@ Set up your machine, then run the app, with the guide for your OS:
 | macOS 15 or later (Apple silicon) | [docs/development/macos.md](docs/development/macos.md) | Development and tests (CI runs them on macOS); no installer yet |
 
 The same tools everywhere: Git, Node.js **22** (`.nvmrc`; Node 23+ breaks Electron's install),
-pnpm 9.12.0 (through corepack, pinned in `package.json`) and uv (installs Python 3.12). Then:
+pnpm 9.12.0 (through corepack, pinned in `package.json`) and uv 0.12.22 or newer (installs Python
+3.12; `required-version` in `pyproject.toml`: an older uv refuses to run here). Then:
 
 ```bash
 uv sync --frozen --all-packages --all-extras    # Python 3.12 + packages exactly from uv.lock

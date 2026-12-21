@@ -1,5 +1,5 @@
 # Reusable: build the backend for one build target, smoke-test it, and package the app when the
-# target has packaging (ADR 0019). Called by ci.yml (unsigned) and release.yml (signed) once per
+# target has packaging (ADR 0022). Called by ci.yml (unsigned) and release.yml (signed) once per
 # target; uses the engines its engines.yml run uploaded.
 #   backend + evidence writer build and start (B-03 / AC-23; D-01 / AC-10 on a shipped target)
 #   installer as an artefact (B-02 step two), with its SBOM (B-05)
@@ -33,11 +33,12 @@ permissions:
 jobs:
   target:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       runner: ${{ steps.t.outputs.runner }}
       sign: ${{ steps.t.outputs.sign }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - id: t
         run: python3 build/targets.py --github "${{ inputs.target }}" >> "$GITHUB_OUTPUT"
       - if: inputs.sign && steps.t.outputs.sign == ''
@@ -47,21 +48,22 @@ jobs:
     needs: target
     name: build
     runs-on: ${{ needs.target.outputs.runner }}
+    timeout-minutes: 90                          # signing a release adds to the build
     env:
       AIOS_TARGET: ${{ inputs.target }}
       AZURE_SIGNING: ${{ inputs.sign && needs.target.outputs.sign == 'azure' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: ./.github/actions/setup
         with: { node: "${{ inputs.package }}" }
       - if: inputs.package
-        uses: actions/download-artifact@v4         # patched llama-server builds (engines.yml)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0: patched llama-server builds (engines.yml)
         with:
           pattern: ${{ inputs.target }}-llama-*
           path: build/out/llama
           merge-multiple: true
       - if: inputs.package
-        uses: actions/download-artifact@v4         # patched whisper-server builds (engines.yml)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0: patched whisper-server builds (engines.yml)
         with:
           pattern: ${{ inputs.target }}-whisper-*
           path: build/out/whisper
@@ -115,11 +117,19 @@ jobs:
         name: The app's ad-hoc signature is valid (build/platforms/macos/adhoc-sign.mjs)
         shell: bash
         run: for app in apps/desktop/release/mac*/*.app; do codesign --verify --deep --strict --verbose=2 "$app"; done
+      - if: inputs.package && runner.os == 'Windows'
+        name: Installer size (in the job summary; the base for a size limit)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem apps/desktop/release/*.exe | Select-Object -First 1
+          $backend = (Get-ChildItem build/out/backend -Recurse -File | Measure-Object Length -Sum).Sum
+          Add-Content $env:GITHUB_STEP_SUMMARY "Installer $($exe.Name): $([math]::Round($exe.Length / 1MB, 1)) MB"
+          Add-Content $env:GITHUB_STEP_SUMMARY "Backend folder (unpacked): $([math]::Round($backend / 1MB, 1)) MB"
       - if: inputs.package
         name: SBOM for this exact build (B-05)
         run: uv run python tools/release/sbom.py --target ${{ inputs.target }}
       - if: inputs.package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: aios-${{ inputs.target }}-${{ inputs.sign && 'signed' || 'unsigned' }}
           path: |

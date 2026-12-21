@@ -6,7 +6,7 @@
  *
  * Not in the backend yet, so refused with a plain message and nothing changed: resources.
  */
-import { errorCode, type FolderPreview, type MaskChoice, type MaskPreview, type MaskPreviewInput, type MaskRecord, type MaskingSettings, type MaskingTerm, type MediaCreate, type MediaItem, type PackageFile, type SkillFileCheck } from '@aios/bridge-contract'
+import { errorCode, type FolderPreview, type MaskChoice, type MaskPreview, type MaskPreviewInput, type MaskRecord, type MaskingSettings, type MaskingTerm, type MediaCreate, type MediaItem, type PackageFile, type SavedDraft, type SavedInput, type SavedPatch, type SavedResult, type SkillFileCheck } from '@aios/bridge-contract'
 import { bridge } from '@/bridge'
 import {
   applySettings,
@@ -24,6 +24,7 @@ import {
   refreshProjects,
   refreshSkills,
   refreshPrices,
+  refreshSearchServices,
   refreshResources,
   refreshSettings,
   refreshStatus,
@@ -39,9 +40,10 @@ import { useStore } from './store'
 import { useExtras } from './extras'
 import { networkActions } from './networkSecurity'
 import { askAllowOnce } from './allowOnce'
+import { searchFirst, searchesItself } from './webSearch'
 import { kindOf } from '@/data/knowledge'
 import type { KnowledgeMode } from '@/features/chat/knowledgeUse'
-import type { KnowledgeCheck, KnowledgeCollectionInfo, LibraryProgress, SearchModel } from '@aios/bridge-contract'
+import type { AddedChatFiles, ChatFile, KnowledgeCheck, KnowledgeCollectionInfo, LibraryProgress, SearchModel } from '@aios/bridge-contract'
 import type {
   BackupResult,
   Classification,
@@ -65,7 +67,7 @@ function clearRefusal(id: string): void {
 
 export type SendResult =
   | { ok: true }
-  | { ok: false; reason: 'no_model' | 'too_large' | 'busy' | 'company_unreachable' | 'model_missing' | 'not_allowed' | 'masking_failed' | 'error' | ResourceRefusal; detail?: string }
+  | { ok: false; reason: 'no_model' | 'too_large' | 'busy' | 'company_unreachable' | 'model_missing' | 'not_allowed' | 'masking_failed' | 'search_cancelled' | 'error' | ResourceRefusal; detail?: string }
 
 /** Why a linked cloud model did not answer; nothing was sent (Option 1, part 6). */
 export type ResourceRefusal = 'resource_limit_reached' | 'resource_key_rejected' | 'resource_no_credit' | 'resource_busy' | 'resource_unreachable' | 'resource_not_linked'
@@ -78,7 +80,7 @@ export type RestoreResult = { ok: true; epoch: number | null } | { ok: false; er
 export type ImportOutcome = { ok: true; result: ImportResult } | { ok: false; error: string; code?: string }
 
 /** The settings a person can change; the rest are results of checks. */
-export type SettingsChange = Partial<Pick<Settings, 'update_check' | 'catalogue_check' | 'safe_mode_cpu' | 'default_model_id' | 'voice_languages' | 'knowledge_auto'>>
+export type SettingsChange = Partial<Pick<Settings, 'update_check' | 'catalogue_check' | 'safe_mode_cpu' | 'allow_web_search' | 'default_model_id' | 'voice_languages' | 'knowledge_auto'>>
 
 /** Characters in a recovery key without hyphens: 8 groups of 4 (Recovery Package v1, §3). */
 export const RECOVERY_KEY_LENGTH = 32
@@ -342,6 +344,11 @@ export const api = {
     archive: (id: string, archived = true) =>
       void change(archived ? 'Not archived' : 'Not restored', () => bridge().conversations.update(id, { archived }), afterConversation(id)),
     remove: (id: string) => void change('Conversation not deleted', () => bridge().conversations.remove(id)),
+    /** Search the web, for this conversation only (F1). False when it could not be switched. */
+    setWebSearch: async (id: string, on: boolean): Promise<boolean> => {
+      const saved = await change(on ? 'Search the web not switched on' : 'Search the web not switched off', () => bridge().conversations.update(id, { web_search: on }), afterConversation(id))
+      return saved !== undefined
+    },
     setModel: (id: string, modelId: string) =>
       void change('AI model not changed', () => bridge().conversations.update(id, { model_id: modelId }), afterConversation(id)),
     /** The answer to "Which AI model should carry on?": the conversation continues on it. */
@@ -381,7 +388,15 @@ export const api = {
     /** POST /conversations/{id}/messages */
     /** ``review``: open the question on Review (the line under the message box). */
     /** ``mode``: Use my knowledge (Auto, Chosen files or Off). */
-    send: async (id: string, text: string, knowledgeIds: string[] = [], review = false, mode?: KnowledgeMode): Promise<SendResult> => {
+    /** ``attachmentIds``: the files of this conversation that go with it (Files in a conversation B10). */
+    send: async (
+      id: string,
+      text: string,
+      knowledgeIds: string[] = [],
+      review = false,
+      mode?: KnowledgeMode,
+      attachmentIds: string[] = [],
+    ): Promise<SendResult> => {
       // A linked cloud AI model asks every time ("Allow once"); nothing is sent until it is allowed.
       // The question says which private details will be hidden; if that check cannot be made,
       // nothing is asked and nothing is sent.
@@ -390,10 +405,28 @@ export const api = {
       if (answer === 'failed') return { ok: false, reason: 'masking_failed', detail: 'Nothing was sent.' }
       const allowed = answer.allowed
       if (toResource && !allowed) return { ok: false, reason: 'not_allowed', detail: 'Nothing was sent.' }
+      // Search the web is on: the question is searched for first, each round checked (F3 to F6).
+      let searchId: string | undefined
+      const conv = s().conversations.find((c) => c.id === id)
+      if (conv?.web_search && !searchesItself(conv, useExtras.getState().linkedResources)) {
+        const searched = await searchFirst(id, text, allowed, answer.sendOnce, knowledgeIds)
+        if (searched === 'cancelled') return { ok: false, reason: 'search_cancelled', detail: 'Nothing was sent.' }
+        if ('error' in searched) return { ok: false, reason: searched.error === 'masking_failed' ? 'masking_failed' : 'error', detail: 'Nothing was sent.' }
+        searchId = searched.searchId ?? undefined
+      }
       // The words appear as they are written; the stored messages replace them when it ends.
       const endLive = watchAnswer(id, text)
       try {
-        const exchange = await bridge().conversations.send(id, text, knowledgeIds, allowed, answer.sendOnce, mode)
+        const exchange = await bridge().conversations.send(
+          id,
+          text,
+          knowledgeIds,
+          allowed,
+          answer.sendOnce,
+          mode,
+          searchId,
+          attachmentIds.length ? attachmentIds : undefined,
+        )
         endLive()
         clearRefusal(id)
         // refreshHealth: a graphics-card-to-processor fallback during this answer shows its notice now (D-06).
@@ -449,9 +482,27 @@ export const api = {
       }
       const allowed = answer.allowed
       if (toResource && !allowed) return
+      // The answer used the web, but its page text is gone (the app was closed, or a day passed;
+      // AIOS keeps it only in memory). With Search the web on, search again first, with the check.
+      let searchId: string | undefined
+      const conv = s().conversations.find((c) => c.id === id)
+      const mine = s().messages.filter((m) => m.conversation_id === id)
+      const last = mine[mine.length - 1]
+      const question = [...mine].reverse().find((m) => m.role === 'user')
+      if (conv?.web_search && last?.web && !last.web.pages_kept && question && s().settings.allow_web_search !== false && !searchesItself(conv, useExtras.getState().linkedResources)) {
+        const searched = await searchFirst(id, question.content, allowed, answer.sendOnce, knowledgeIds, true)
+        if (searched === 'cancelled') return
+        if ('error' in searched) {
+          useStore.getState().toast({ kind: 'deny', title: 'Not asked again', description: 'Nothing was sent.' })
+          return
+        }
+        searchId = searched.searchId ?? undefined
+      }
       const endLive = watchAnswer(id, null)
       try {
-        const exchange = await bridge().conversations.regenerate(id, allowed, knowledgeIds, answer.sendOnce, mode)
+        const exchange = searchId
+          ? await bridge().conversations.regenerate(id, allowed, knowledgeIds, answer.sendOnce, mode, searchId)
+          : await bridge().conversations.regenerate(id, allowed, knowledgeIds, answer.sendOnce, mode)
         endLive()
         clearRefusal(id)
         await loadMessages(id)
@@ -800,9 +851,9 @@ export const api = {
      * Links with the API key the person copied. A key that does not look like one, or that the
      * provider refused, comes back as its code for the link dialog to show; other failures are a toast.
      */
-    link: async (id: string, monthlyLimit: number | null): Promise<LinkResult> => {
+    link: async (id: string, monthlyLimit: number | null, language?: string): Promise<LinkResult> => {
       try {
-        await bridge().resources.link(id, monthlyLimit)
+        await bridge().resources.link(id, monthlyLimit, language)
       } catch (err) {
         const code = errorCode(err)
         if (code && LINK_REFUSALS.has(code)) return { ok: false, reason: code as LinkRefusal }
@@ -813,8 +864,12 @@ export const api = {
       return { ok: true }
     },
     unlink: (id: string) => change('Not unlinked', () => bridge().resources.unlink(id), () => Promise.all([refreshResources(), refreshEvents(), refreshConversations()])),
-    /** PATCH /resources/{id}: a new monthly limit in US dollars; null: no limit. */
+    /** PATCH /resources/{id}: a new monthly limit in the resource's currency; null: no limit. */
     setLimit: (id: string, monthlyLimit: number | null) => change('Limit not changed', () => bridge().resources.setLimit(id, monthlyLimit), () => refreshResources()),
+    /** PATCH /resources/{id}/language: a web search service's search language, from the next search. */
+    setLanguage: (id: string, language: string) => change('Language not changed', () => bridge().resources.setLanguage(id, language), () => refreshResources()),
+    /** GET /resources/search-services */
+    loadSearchServices: () => void refreshSearchServices().catch((err: unknown) => reportFailure(err, 'Search services not loaded')),
     /** GET /resources/prices */
     loadPrices: () => void refreshPrices().catch((err: unknown) => reportFailure(err, 'Prices not loaded')),
     /** POST /resources/prices/check (Check again) */
@@ -871,6 +926,17 @@ export const api = {
    * POST /knowledge/{id}/retry, DELETE /knowledge/{id}. Files are copied into the encrypted store;
    * the originals are never moved or changed.
    */
+  /** Files in a conversation v1.0. The backend reads them on this computer; the window gets only
+   * what the chips show (never the text, never where a file is). */
+  attachments: {
+    list: (conversationId: string): Promise<ChatFile[]> => bridge().attachments.list(conversationId),
+    /** The + button's Add files: the system dialog opens in Electron main. null: cancelled. */
+    pick: (conversationId: string): Promise<AddedChatFiles | null> => bridge().attachments.pick(conversationId),
+    /** Files dropped on the conversation or pasted into the box (File objects). */
+    add: (conversationId: string, files: readonly File[]): Promise<AddedChatFiles> => bridge().attachments.add(conversationId, files),
+    remove: (conversationId: string, fileId: string): Promise<void> => bridge().attachments.remove(conversationId, fileId),
+    keep: (conversationId: string, fileId: string): Promise<ChatFile> => bridge().attachments.keep(conversationId, fileId),
+  },
   knowledge: {
     /** Read the list again (how far the local model has read each document in full). */
     refresh: (): Promise<void> => refreshKnowledge().catch(() => undefined),
@@ -984,6 +1050,52 @@ export const api = {
         return null
       }
     },
+    /** Save to my knowledge (v1.1): what the save window shows. The local AI writes the summary;
+     * nothing is stored (R14). ``messageId``: one answer (F19). Throws, so the window can say why. */
+    savedDraft: (conversationId: string, messageId?: string): Promise<SavedDraft> => bridge().knowledge.savedDraft(conversationId, messageId),
+    /** Save, or Update the earlier save (B21); the conversation, its answers and the library follow. */
+    save: async (input: SavedInput): Promise<SavedResult | null> => {
+      try {
+        const out = await bridge().knowledge.save(input)
+        const conv = useStore.getState().conversations.find((c) => c.id === input.conversation_id)
+        await Promise.all([
+          refreshConversations(conv ? [conv.project_id] : undefined),
+          loadMessages(input.conversation_id),
+          refreshKnowledge(),
+          refreshEvents(),
+        ]).catch(() => undefined)
+        return out
+      } catch (err) {
+        reportFailure(err, 'Not saved to your knowledge')
+        return null
+      }
+    },
+    saved: async (docId: string): Promise<SavedResult | null> => {
+      try {
+        return await bridge().knowledge.saved(docId)
+      } catch {
+        return null
+      }
+    },
+    /** Edit a saved result's title or summary in the library (F24). */
+    editSaved: async (docId: string, patch: SavedPatch): Promise<SavedResult | null> => {
+      try {
+        const out = await bridge().knowledge.editSaved(docId, patch)
+        await Promise.all([refreshKnowledge(), refreshEvents()]).catch(() => undefined)
+        return out
+      } catch (err) {
+        reportFailure(err, 'Not changed')
+        return null
+      }
+    },
+    /** How many saved results name a document as a source (C16); 0 when it cannot be read. */
+    savedLinks: async (docId: string): Promise<number> => {
+      try {
+        return await bridge().knowledge.savedLinks(docId)
+      } catch {
+        return 0
+      }
+    },
   },
   /** Checks across many files (whole-library spec F11). */
   checks: {
@@ -1047,7 +1159,7 @@ export const api = {
         return { ok: false, alreadyIssued: errorCode(err) === 'store_exists', error: messageFor(err) }
       }
     },
-    setProgress: (patch: { step?: number; keyShownUnconfirmed?: boolean }) => s().setSetupProgress(patch),
+    setProgress: (patch: { step?: number; stepId?: string; keyShownUnconfirmed?: boolean }) => s().setSetupProgress(patch),
     complete: async (): Promise<boolean> => {
       try {
         const done = await bridge().setup.complete()

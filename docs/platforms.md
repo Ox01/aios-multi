@@ -1,7 +1,7 @@
 # Platforms: one repository, every operating system
 
 AIOS ships for **Windows 10 and 11**. macOS (Apple silicon) and Linux are being ported from the
-same repository ([ADR 0019](adr/0019-build-targets.md)). Everything that depends on the operating
+same repository ([ADR 0022](adr/0022-build-targets.md)). Everything that depends on the operating
 system lives in two kinds of place, and tests fail if it appears anywhere else:
 
 - **Platform layers**, one per language, for the code that runs (ADR 0013).
@@ -89,7 +89,9 @@ card and system memory are one budget there.
      (the engine dies with the backend, IPC-50; Windows uses a Job Object) and `orphan_parent_pid` (IPC-52);
    - `network_reader` (Network security, ADR 0018): the base reads connections and listening ports;
      the firewall and shared folders are "Could not check" until the OS reads them too
-     (Windows: `platforms/windows/network.py`).
+     (Windows: `platforms/windows/network.py`);
+   - `network_logs` (Network security v2, administrator mode, ADR 0020 and 0021): the base reads no
+     log, so the skill offers no administrator mode there (Windows: `platforms/windows/network_logs.py`).
 
    Register it in `_BY_SYS_PLATFORM` and `_BY_ID` in `platforms/__init__.py`.
 3. **Electron main:** add `src/main/platform/<os>.ts` implementing `DesktopPlatform`:

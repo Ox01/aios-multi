@@ -1,5 +1,6 @@
 import { BrowserWindow, app, shell } from "electron";
 import path from "node:path";
+import { PLATFORM_ARG } from "@aios/bridge-contract";
 import { currentPlatform } from "./platform/index.js";
 
 /** Strict CSP: no remote scripts, no inline script, no network from the renderer. */
@@ -68,7 +69,12 @@ export async function createMainWindow(): Promise<BrowserWindow> {
     backgroundColor: "#f6f5f1",
     title: "AIOS",
     ...windowIcon(),
-    webPreferences: { ...RENDERER_PREFERENCES, preload: path.join(import.meta.dirname, "../preload/index.cjs") },
+    webPreferences: {
+      ...RENDERER_PREFERENCES,
+      preload: path.join(import.meta.dirname, "../preload/index.cjs"),
+      // The platform id for the UI's wording, known before its modules load (window.aios.platform).
+      additionalArguments: [`${PLATFORM_ARG}${currentPlatform().id}`],
+    },
   });
 
   win.webContents.session.webRequest.onHeadersReceived((details, cb) =>

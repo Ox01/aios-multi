@@ -32,6 +32,19 @@ class ConversationOut(BaseModel):
     updated_at: datetime
     last_message_preview: str | None
     moves: list[ProviderMoveOut]
+    # Search the web, on for this conversation only (F1): off in every new one.
+    web_search: bool = False
+    # Saved to My secure knowledge (v1.1, F22): when, and how many messages came after.
+    saved: "SavedMarkOut | None" = None
+
+
+class SavedMarkOut(BaseModel):
+    """A conversation's saved result (F22): its document, when it was saved, and the messages
+    written since, which an Update would add (F23)."""
+
+    doc_id: str
+    at: datetime
+    newer: int = 0
 
 
 class ConversationCreate(BaseModel):
@@ -42,6 +55,9 @@ class ConversationPatch(BaseModel):
     title: str | None = Field(default=None, max_length=500)
     archived: bool | None = None
     model_id: str | None = Field(default=None, max_length=100)
+    # Search the web for this conversation. On needs web search allowed in Settings and a
+    # linked search service.
+    web_search: bool | None = None
 
 
 class ProviderChange(BaseModel):
@@ -67,6 +83,8 @@ class SourceOut(BaseModel):
     # apart (C6); ``date_kind`` says which it is.
     date: str | None = None
     date_kind: str | None = None
+    # The document's kind: "Saved result" for a saved conversation or answer (v1.1 F21).
+    kind: str | None = None
 
 
 class MessageOut(BaseModel):
@@ -93,6 +111,8 @@ class MessageOut(BaseModel):
     # many the person chose to send as they are (prompt masking). None when it was not sent there.
     hidden: int | None = None
     sent_as_is: int | None = None
+    # An answer that used the web (F7): the pages AIOS gave the AI and the words searched.
+    web: "WebOut | None" = None
     # An answer from My secure knowledge (whole-library spec F8, R3): the kind of question
     # ("find", "answer", "summarise", "across", "chosen"), how many documents were searched and
     # how many could not be ("searched", "total", "waiting", "failed"), whether documents were
@@ -101,6 +121,91 @@ class MessageOut(BaseModel):
     # files fit a name, F9), "offer_check" ({"files": n}, F11), "cited" and "unsupported" (B10).
     knowledge: dict[str, Any] | None = None
     sources: list[SourceOut] = Field(default_factory=list)
+    # This answer saved on its own to My secure knowledge (v1.1, F19): its saved result.
+    saved_doc_id: str | None = None
+    # Files in a conversation v1.0: on a question, the files it was asked with (F7) and, for
+    # each, what the answer was given (F8): "Read in full", "pages 7, 8 and 12 of 42", "" when
+    # it was not used. A file removed since keeps its name, without its id (C19).
+    files: list["MessageFileOut"] = Field(default_factory=list)
+
+
+class MessageFileOut(BaseModel):
+    """A file a question was asked with (F7, F8)."""
+
+    file_id: str | None  # None: removed since (C19)
+    name: str
+    kind: str
+    read: str
+
+
+class WebSourceOut(BaseModel):
+    """A web page an answer was given (F7)."""
+
+    title: str
+    url: str
+
+
+class WebOut(BaseModel):
+    """What an answer used from the web: the search service, the exact words sent (after the
+    person's check) and the pages AIOS gave the AI. Kept with the message, encrypted."""
+
+    service: str  # staan | brave
+    searches: int
+    words: list[str]
+    sources: list[WebSourceOut]
+    # The page text is still in memory, so Ask again can read the same pages; once it is gone,
+    # Ask again searches again (with the check) when Search the web is on.
+    pages_kept: bool = False
+
+
+class SuggestIn(BaseModel):
+    """Ask the conversation's model what to search for. ``search_id``: a later round of the same
+    question. ``allowed``: Allow once, for a linked model (asked once for the question).
+    ``knowledge_ids``: the documents chosen in the composer; a suggested search holding a private
+    detail from them is marked."""
+
+    text: str = Field(min_length=1, max_length=200_000)
+    search_id: str | None = Field(default=None, max_length=64)
+    allowed: bool = False
+    send_once: list[str] = Field(default_factory=list, max_length=200)
+    knowledge_ids: list[str] = Field(default_factory=list, max_length=50)
+
+
+class SuggestOut(BaseModel):
+    search_id: str
+    service: str
+    language: str | None
+    # The searches to check, in order. Empty with ``done``: nothing more to search for.
+    words: list[str]
+    # The model suggested nothing, so these are the person's own words (the message as typed).
+    as_typed: bool = False
+    # Searches holding a detail hidden from a linked model: shown in full, and marked.
+    flagged: list[str] = []
+    searches_so_far: int = 0
+    done: bool = False
+
+
+class RunIn(BaseModel):
+    """The searches the person checked: exactly these words are sent (R2, T3)."""
+
+    search_id: str = Field(min_length=1, max_length=64)
+    words: list[str] = Field(min_length=1, max_length=3)
+
+
+class SearchResultOut(BaseModel):
+    words: str
+    # "ok", or why it did not run: search_key_rejected, search_refused, search_timeout,
+    # search_unreachable.
+    status: str
+    pages: int = 0
+
+
+class RunOut(BaseModel):
+    search_id: str
+    results: list[SearchResultOut]
+    searches_so_far: int
+    # Every search failed: the reason the window shows (the AI can still answer without).
+    failed: str | None = None
 
 
 KnowledgeMode = Literal["auto", "chosen", "off"]
@@ -115,11 +220,16 @@ class SendIn(BaseModel):
     # Prompt masking: details the person chose to send as they are, this time only ("Send this
     # time" in Review). Passwords and keys are never sent, whatever is listed here.
     send_once: list[str] = Field(default_factory=list, max_length=200)
+    # A question searched for first: its results go in front of it (F7).
+    search_id: str | None = Field(default=None, max_length=64)
     # Use my knowledge (whole-library spec F1): "auto" lets AIOS find the documents; "chosen"
     # uses ``knowledge_ids`` only; "off" (and no value, as before) uses no documents.
     knowledge_mode: KnowledgeMode | None = None
     # Keep an Auto question to one collection (R11).
     collection: str | None = Field(default=None, min_length=1, max_length=260)
+    # Files in a conversation v1.0 (B9, B10): the files of this conversation that go with the
+    # question. Their text is read here, never sent by the window.
+    attachment_ids: list[str] = Field(default_factory=list, max_length=10)
 
 
 class RegenerateIn(BaseModel):
@@ -130,6 +240,8 @@ class RegenerateIn(BaseModel):
     send_once: list[str] = Field(default_factory=list, max_length=200)
     knowledge_mode: KnowledgeMode | None = None
     collection: str | None = Field(default=None, min_length=1, max_length=260)
+    # A new search for the question (its pages were gone): the new answer reads these.
+    search_id: str | None = Field(default=None, max_length=64)
 
 
 class Exchange(BaseModel):
@@ -275,6 +387,9 @@ class MaskRecordOut(BaseModel):
     placeholders: list[MaskPlaceholder]
     hidden: int
     sent_as_is: int
+
+
+MessageOut.model_rebuild()  # ``web`` names WebOut, defined after it
 
 
 class AddAnswerIn(BaseModel):

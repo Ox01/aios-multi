@@ -334,8 +334,8 @@ def test_f10_the_seven_checks_ship_with_their_authors_and_licence() -> None:
     data = json.loads(PATTERNS.read_text(encoding="utf-8"))
     assert data["licence"] == "DRL-1.1"
     assert (ROOT / "licenses/third-party/SigmaHQ-DRL-1.1.txt").is_file()
-    spec = (ROOT / "build/pyinstaller/backend.spec").read_text(encoding="utf-8")
-    assert '"platforms/*.json"' in spec
+    spec = (ROOT / "build/backend/backend.spec").read_text(encoding="utf-8")
+    assert '"platforms/windows/*.json"' in spec
 
 
 def test_f10_the_checks_are_what_the_reviewed_rules_make() -> None:

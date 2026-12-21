@@ -360,7 +360,7 @@ def test_unified_memory_without_room_on_the_graphics_side_runs_on_the_processor(
 
 @pytest.mark.parametrize("ram_gb", [16, 24, 36, 64])
 def test_unified_memory_uses_the_graphics_processor_where_a_model_fits(ram_gb: int) -> None:
-    found = fit.estimate(apple(ram_gb), catalogue.entries(), None)
+    found = fit.estimate(apple(ram_gb), catalogue.entries())
     assert found and any(x.runs_on == "card" for x in found)
     # Never more than the one memory holds, wherever the layers run.
     assert all(x.entry.size_bytes <= ram_gb * GIB for x in found if x.runs_on is not None)

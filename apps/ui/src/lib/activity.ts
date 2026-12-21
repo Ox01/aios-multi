@@ -97,6 +97,7 @@ export function describeEvent(e: EvidenceEvent, l: ActivityLookups): ActivityLin
   switch (e.event_type) {
     case 'request': {
       if (p.purpose === 'summary') return { ...base, kind: 'questions', who: 'AIOS', what: 'Summarised the earlier messages in a long conversation, so the AI can keep track of it', about: conversation }
+      if (p.purpose === 'search_words') return { ...base, kind: 'questions', who: 'AIOS', what: 'Asked the AI what to search the web for. Nothing was searched until you checked the words', about: conversation }
       const ai = e.provider === 'company' ? 'The AI on the company server' : e.provider === 'resource' ? 'The linked cloud AI model' : 'The AI'
       // A conversation that arrived in a file or as a copy was not started by this question.
       const started = !p.regenerate && !!l.firstQuestions?.has(e.seq) && (!conv || conv.classification_source === 'project')
@@ -126,6 +127,19 @@ export function describeEvent(e: EvidenceEvent, l: ActivityLookups): ActivityLin
     case 'disclosure_confirmed':
       if (p.purpose === 'media') return { ...base, kind: 'sharing', what: 'Agreed to send a description to the company server to make a picture or video', about: project }
       return { ...base, kind: 'sharing', what: 'Agreed to send a conversation to the company server', about: conversation }
+    case 'web_search': {
+      // R8: something left this computer, where it went and when, in which conversation. Never the words.
+      const service = p.provider === 'brave' ? 'Brave Search' : p.provider === 'staan' ? 'Staan' : 'the search service'
+      const ran = p.status === 'ok' || p.status === undefined
+      return {
+        ...base,
+        kind: 'sharing',
+        what: ran ? `Searched the web with ${service}, after you checked the words` : `A web search with ${service} did not run`,
+        about: conversation ? `${conversation} · The words are not kept here` : 'The words are not kept here',
+        where: service === 'the search service' ? 'A search service' : service,
+        left: ran || p.status === 'search_timeout' || p.status === 'search_refused' || p.status === 'search_key_rejected',
+      }
+    }
     case 'media_requested': {
       const thing = p.kind === 'video' ? 'a video' : 'a picture'
       return { ...base, kind: 'sharing', what: `Asked the company server to make ${thing}. The description was sent there`, about: project, where: 'The company server', left: true }
@@ -188,6 +202,20 @@ export function describeEvent(e: EvidenceEvent, l: ActivityLookups): ActivityLin
       const what = n === 0 ? `Tried to add ${pluralise(missed, 'document')}, but AIOS could not read ${missed === 1 ? 'it' : 'them'}` : missed > 0 ? `${added}. AIOS could not read ${missed === 1 ? 'one other' : `${missed} others`}` : `${added}. The originals stayed where they were`
       return { ...base, kind: 'knowledge', what, about: typeof p.collection === 'string' ? p.collection : undefined }
     }
+    case 'file_added': {
+      const n = typeof p.files === 'number' ? p.files : 0
+      const refused = typeof p.refused === 'number' ? p.refused : 0
+      const added = n === 0 ? 'Added no file to a conversation' : `Added ${pluralise(n, 'file')} to a conversation, to read on this computer`
+      return { ...base, kind: 'knowledge', what: refused > 0 ? `${added}. ${pluralise(refused, 'file')} could not be added` : added }
+    }
+    case 'file_used': {
+      const n = typeof p.files === 'number' ? p.files : 0
+      const read = typeof p.read === 'number' ? p.read : 0
+      const what = p.local_only ? `Kept ${pluralise(n, 'file')} on this computer: the conversation runs on another AI model` : `Answered with ${pluralise(read, 'file')} from the conversation`
+      return { ...base, kind: 'knowledge', what }
+    }
+    case 'file_removed':
+      return { ...base, kind: 'knowledge', what: 'Removed a file from a conversation, with the text AIOS read from it' }
     case 'knowledge_used': {
       const docs = typeof p.documents === 'number' ? p.documents : 0
       const searched = typeof p.searched === 'number' ? p.searched : 0
@@ -213,7 +241,18 @@ export function describeEvent(e: EvidenceEvent, l: ActivityLookups): ActivityLin
       return { ...base, kind: 'knowledge', what }
     }
     case 'knowledge_removed':
+      // A saved result has no original (v1.1 R21); the conversation it came from is not changed.
+      if (p.kind === 'saved-result') return { ...base, kind: 'knowledge', what: 'Removed a saved result from your secure knowledge. The conversation was not changed' }
       return { ...base, kind: 'knowledge', what: 'Removed a document from your secure knowledge. The original was not touched', about: typeof p.collection === 'string' ? p.collection : undefined }
+    case 'knowledge_saved': {
+      // Ids and counts only (R22): no title, summary or address.
+      const thing = p.kind === 'answer' ? 'an answer' : 'a conversation'
+      const sources = typeof p.sources === 'number' ? p.sources : 0
+      const what = `${p.update ? 'Updated the saved result of' : 'Saved'} ${thing} to your secure knowledge, with ${pluralise(sources, 'source')}. Written on this computer`
+      return { ...base, kind: 'knowledge', what }
+    }
+    case 'knowledge_saved_edited':
+      return { ...base, kind: 'knowledge', what: 'Edited a saved result in your secure knowledge' }
     case 'skill_installed': {
       const s = skillOf(p)
       return { ...base, kind: 'extending', what: `Added the skill ${s ? `\u201c${s.name}\u201d` : ''} to your AI. AIOS checked it first`.replace('  ', ' '), about: s?.publisher }

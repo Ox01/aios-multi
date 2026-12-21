@@ -83,6 +83,8 @@ const MESSAGES: Record<string, string> = {
   workspace_name_taken: "A workspace with that name already exists. Choose another name.",
   name_required: "Give it a name first.",
   conversation_not_found: "That conversation no longer exists.",
+  saved_result_not_found: "That saved result is no longer in My secure knowledge.",
+  nothing_to_save: "There is nothing to save yet. Write a summary or tick an answer to keep.",
   model_not_found: "That AI model is not installed.",
   catalogue_entry_not_found: "That AI model is not in the list.",
   confirmation_required: "This needs your confirmation first.",
@@ -109,6 +111,12 @@ const MESSAGES: Record<string, string> = {
   masking_term_exists: "That is already on the list.",
   masking_term_empty: "Type a word or name first.",
   empty_message: "The message is empty.",
+  web_search_off: "Web search is turned off in Settings.",
+  web_search_switched_off: "Search the web is off in this conversation.",
+  search_not_linked: "Link a search service first, in Add resources to my AI.",
+  searches_the_web_itself: "Perplexity searches the web itself, so AIOS search is off in this conversation.",
+  search_limit_reached: "The search service has reached the monthly limit you set. Nothing was sent.",
+  search_not_found: "That search has ended. Ask again.",
   message_too_large: "This message is too long for the AI model. Shorten it or split it up.",
   nothing_to_regenerate: "There is no answer to ask again yet.",
   file_not_readable: "That file can't be read.",
@@ -404,6 +412,7 @@ export function toKnowledgeDoc(d: LiveKnowledgeDoc): KnowledgeDoc {
     read_in_full: d.read_in_full ?? undefined,
     parts_read: d.parts_read ?? undefined,
     parts: d.parts ?? undefined,
+    saved: d.saved ?? undefined,
   };
 }
 
@@ -596,6 +605,14 @@ export async function refreshResources(): Promise<void> {
   const linked = await bridge().resources.list();
   if (!current()) return;
   useExtras.setState({ linkedResources: linked });
+}
+
+/** GET /resources/search-services: the web search services a person can link. */
+export async function refreshSearchServices(): Promise<void> {
+  const current = ticket("search-services");
+  const found = await bridge().resources.searchServices();
+  if (!current()) return;
+  useExtras.setState({ searchServices: found });
 }
 
 /** The providers' list prices (Option 1). ``check``: first try to fetch a newer list (Check again). */

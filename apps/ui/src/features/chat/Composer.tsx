@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ArrowUp, Building2, ChevronDown, Cloud, Cpu, Lock, MonitorSmartphone, Square } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useExtras } from '@/lib/extras'
+import { searchesItself } from '@/lib/webSearch'
 import { refreshNetwork, useExplaining } from '@/lib/networkSecurity'
 import { selectCompanyModelName, useStore } from '@/lib/store'
 import { isChatResource, resourceForModel, resourceModels, type Conversation, type LinkedResource } from '@/lib/types'
@@ -18,12 +19,15 @@ import { MoveToCompanyDialog, MoveToResourceDialog } from './ChatDialogs'
 import { ResourceRefusal } from './ResourceRefusal'
 import { MaskFailed, MaskLine, MaskUnderlay, useTypingMask } from './masking/TypingMask'
 import { KnowledgeButton, KnowledgeChips } from './KnowledgePicker'
+import { SearchLine, SearchSwitch } from './search/SearchSwitch'
 import { documentNamedIn, useChosenDocuments, useKnowledgeUse } from './knowledgeUse'
 import { lowerFirst } from './Starters'
 import { useDictation } from '@/features/voice/useDictation'
 import { AutoHeight, FromVoiceNote, MicButton, VoicePanel } from '@/features/voice/VoicePanel'
 import { RecordingButton, RecordingPanel } from '@/features/voice/RecordingPanel'
 import { useRecording } from '@/features/voice/useRecording'
+import { AddFilesButton, FileChips, pasteFiles, useFileDrop } from '@/features/attachments/Files'
+import { useConversationFiles } from '@/features/attachments/store'
 
 /** Text another screen handed over through router state, for example Home's ask box when a message could not be sent. */
 function handedOverText(state: unknown): string | null {
@@ -252,9 +256,22 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
   // Private details AIOS will hide from a cloud model, found as the person types (on this computer).
   const typingMask = useTypingMask(conversation.id, text, isResource && !disabled && !speaking)
 
+  // Files in a conversation v1.0: the conversation's files, a drop anywhere on it (F2), and a
+  // question that waits for a file still Reading (C1).
+  const chatFiles = useConversationFiles(conversation.id)
+  const filesReading = chatFiles.filter((f) => f.status === 'reading')
+  const [sendWhenRead, setSendWhenRead] = useState(false)
+  const dropping = useFileDrop(conversation.id, !disabled && !isCompany)
+
   /** ``review``: open the question on Review (the line under the box). */
   const send = async (review = false) => {
-    if (!text.trim() || busy || waiting || disabled) return
+    if (!text.trim() || busy || waiting || disabled || searchStage) return
+    // C1: a file still Reading. Send waits, and the line under the box names it.
+    if (filesReading.length) {
+      setSendWhenRead(true)
+      return
+    }
+    setSendWhenRead(false)
     setMaskFailed(false)
     const sent = text
     const chosenMode = (useKnowledgeUse.getState().mode[conversation.id] ?? 'auto') === 'chosen'
@@ -270,7 +287,10 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
     // text with the question. Company never gets them (they stay on this computer).
     const mode = useKnowledgeUse.getState().mode[conversation.id] ?? 'auto'
     const ids = isCompany || mode !== 'chosen' ? [] : chosenDocs.map((d) => d.id)
-    const result = await api.conversations.send(conversation.id, sent, ids, review, mode)
+    // Files in a conversation (F5, B10): the files that are Ready go with every question. Off this
+    // computer the backend sends none of their text, and the line under the answer says so.
+    const fileIds = chatFiles.filter((f) => f.status === 'ready').map((f) => f.id)
+    const result = await api.conversations.send(conversation.id, sent, ids, review, mode, fileIds)
     if (result.ok) return
     // Not sent: the text comes back so nothing is lost, unless the person already typed something new.
     setText((now) => (now ? now : sent))
@@ -297,8 +317,20 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
     }
   }
 
+  // C1: once the files are read (or a Reading chip is removed), the waiting question goes.
+  const readingCount = filesReading.length
+  const sendRef = useRef(send)
+  sendRef.current = send
+  useEffect(() => {
+    if (sendWhenRead && readingCount === 0) void sendRef.current()
+  }, [sendWhenRead, readingCount])
+
+  const searchStage = useStore((st) => (st.webSearch?.conversation_id === conversation.id ? st.webSearch.stage : null))
+  const allowWebSearch = useStore((st) => st.settings.allow_web_search !== false)
+  const perplexity = useExtras((st) => searchesItself(conversation, st.linkedResources))
+  const searchLine = searchStage || !allowWebSearch || conversation.web_search || perplexity ? <SearchLine conversation={conversation} /> : null
   const sample = sampleId ? STARTERS.find((x) => x.id === sampleId && x.example === text) : undefined
-  const canSend = !!text.trim() && !busy && !waiting && !disabled
+  const canSend = !!text.trim() && !busy && !waiting && !disabled && !searchStage
   const placeholder = disabled ? 'This project is archived' : isResource ? `Write a message for ${resourceName}` : isCompany ? 'Write a message for the company server' : currentModel ? 'Ask a question, or paste text to work on' : 'Choose an AI model to start'
 
   return (
@@ -355,6 +387,7 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
               }}
             />
           )}
+          {!disabled && <FileChips conversationId={conversation.id} />}
           {!isCompany && !disabled && <KnowledgeChips conversationId={conversation.id} />}
           <AutoHeight>
             {dictation.phase !== 'idle' && <VoicePanel dictation={dictation} className="animate-fade" />}
@@ -374,6 +407,10 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
                   if (tooLong) setTooLong(false)
                   if (!e.target.value.trim()) setFromVoice(false)
                 }}
+                onPaste={(e) => {
+                  // A pasted file is added like a dropped one (F2); pasted text stays text.
+                  if (!isCompany && pasteFiles(conversation.id, e.clipboardData)) e.preventDefault()
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
@@ -390,6 +427,13 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
               {isResource && text.trim() && <MaskLine preview={typingMask} failed={maskFailed} target={resourceName} onReview={() => void send(true)} />}
               <div className="flex items-center justify-between gap-2 px-2 pb-2">
                 <div className="flex min-w-0 items-center gap-1">
+                  {/* Files in a conversation (F1): Add files, or From My secure knowledge */}
+                  <AddFilesButton
+                    conversationId={conversation.id}
+                    disabled={disabled}
+                    elsewhere={conversation.current_provider === 'company' ? 'company' : isResource ? 'resource' : null}
+                    onMoveHere={() => void api.conversations.moveBack(conversation.id)}
+                  />
                   {/* Documents from My secure knowledge to ask with */}
                   <KnowledgeButton conversationId={conversation.id} disabled={disabled} onCompanyServer={isCompany} />
 
@@ -476,7 +520,7 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
                     <Tooltip content="This conversation runs on this computer. Nothing leaves this computer unless you say so.">
                       <span className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap px-2 text-xs text-ink-50">
                         <Lock className="size-3 shrink-0" />
-                        Stays on this computer
+                        {conversation.web_search ? 'Runs on this computer' : 'Stays on this computer'}
                       </span>
                     </Tooltip>
                   )}
@@ -509,7 +553,16 @@ export function Composer({ conversation, disabled }: { conversation: Conversatio
         {/* One line under the box: what the keys do, or why sending is not possible right now. The line about documents is always there. */}
         <div className="mt-2 flex min-h-5 items-center justify-between gap-4 px-1 text-2xs text-ink-50">
           <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap sm:flex">
-            {disabled ? (
+            <SearchSwitch conversation={conversation} disabled={disabled || busy} />
+            {sendWhenRead && filesReading.length ? (
+              <span role="status">
+                Send waits: AIOS is still reading {filesReading.map((f) => f.name).join(', ')}.
+              </span>
+            ) : dropping ? (
+              <span role="status">Drop the files to add them to this conversation. They are read on this computer.</span>
+            ) : searchLine ? (
+              searchLine
+            ) : disabled ? (
               'Restore the project to carry on here.'
             ) : busy ? (
               'Answering. Stop ends it early and keeps what is written so far.'

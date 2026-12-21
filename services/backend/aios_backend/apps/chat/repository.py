@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from db import lookups, outbox
 from db.models import (
+    ChatFile,
     Conversation,
     EvidenceOutbox,
     KnowledgeCheck,
@@ -18,11 +19,14 @@ from db.models import (
     MaskingRecord,
     MaskingValue,
     Message,
+    MessageFile,
     MessageSource,
     Project,
     ProviderMove,
+    SavedResult,
     Skill,
     Summary,
+    WebSearch,
 )
 
 record_event = outbox.record
@@ -61,23 +65,102 @@ def knowledge_docs(session: Session, ids: Sequence[str]) -> list[KnowledgeDoc]:
     return [found[i] for i in ids if i in found]
 
 
-def sources(
-    session: Session, message_ids: Sequence[str]
-) -> dict[str, list[tuple[MessageSource, str, datetime | None, datetime | None]]]:
+SourceRow = tuple[MessageSource, str, datetime | None, datetime | None, str]
+
+
+def sources(session: Session, message_ids: Sequence[str]) -> dict[str, list[SourceRow]]:
     """The sources saved with each answer (whole-library spec R5), with each file's name, its own
-    date and its file date."""
+    date, its file date and its kind ("Saved result" names a saved result, v1.1 F21)."""
     if not message_ids:
         return {}
     rows = session.execute(
-        select(MessageSource, KnowledgeDoc.name, KnowledgeDoc.doc_date, KnowledgeDoc.file_date)
+        select(
+            MessageSource,
+            KnowledgeDoc.name,
+            KnowledgeDoc.doc_date,
+            KnowledgeDoc.file_date,
+            KnowledgeDoc.kind,
+        )
         .join(KnowledgeDoc, KnowledgeDoc.id == MessageSource.doc_id)
         .where(MessageSource.message_id.in_(message_ids))
         .order_by(MessageSource.message_id, MessageSource.n)
     ).all()
-    out: dict[str, list[tuple[MessageSource, str, datetime | None, datetime | None]]] = {}
-    for source, name, doc_date, file_date in rows:
-        out.setdefault(source.message_id, []).append((source, name, doc_date, file_date))
+    out: dict[str, list[SourceRow]] = {}
+    for source, name, doc_date, file_date, kind in rows:
+        out.setdefault(source.message_id, []).append((source, name, doc_date, file_date, kind))
     return out
+
+
+def saved_conversations(
+    session: Session, conversation_ids: Sequence[str]
+) -> dict[str, SavedResult]:
+    """The saved result of each conversation that has one (My secure knowledge v1.1, F22)."""
+    if not conversation_ids:
+        return {}
+    rows = session.scalars(
+        select(SavedResult).where(
+            SavedResult.conversation_id.in_(conversation_ids), SavedResult.kind == "conversation"
+        )
+    ).all()
+    return {r.conversation_id: r for r in rows if r.conversation_id is not None}
+
+
+def saved_answers(session: Session, message_ids: Sequence[str]) -> dict[str, str]:
+    """message id -> the saved result of that one answer (F19)."""
+    if not message_ids:
+        return {}
+    rows = session.execute(
+        select(SavedResult.message_id, SavedResult.doc_id).where(
+            SavedResult.message_id.in_(message_ids), SavedResult.kind == "answer"
+        )
+    ).all()
+    return {m: d for m, d in rows if m is not None}
+
+
+def complete_counts(session: Session, conversation_ids: Sequence[str]) -> dict[str, int]:
+    if not conversation_ids:
+        return {}
+    rows = session.execute(
+        select(Message.conversation_id, func.count())
+        .where(Message.conversation_id.in_(conversation_ids), Message.status == "complete")
+        .group_by(Message.conversation_id)
+    ).all()
+    return {c: int(n) for c, n in rows}
+
+
+def chat_files(session: Session, conversation_id: str, ids: Sequence[str]) -> list[ChatFile]:
+    """The files of this conversation a question is asked with, in the order given. A file of
+    another conversation, or one removed, is left out (B10, R9)."""
+    if not ids:
+        return []
+    found = {
+        f.id: f
+        for f in session.scalars(
+            select(ChatFile).where(
+                ChatFile.id.in_(ids), ChatFile.conversation_id == conversation_id
+            )
+        )
+    }
+    return [found[i] for i in dict.fromkeys(ids) if i in found]
+
+
+def message_files(session: Session, message_ids: Sequence[str]) -> dict[str, list[MessageFile]]:
+    """The files each question was asked with (F7), in the order they were given."""
+    if not message_ids:
+        return {}
+    rows = session.scalars(
+        select(MessageFile).where(MessageFile.message_id.in_(message_ids)).order_by(MessageFile.id)
+    )
+    out: dict[str, list[MessageFile]] = {}
+    for row in rows:
+        out.setdefault(row.message_id, []).append(row)
+    return out
+
+
+def set_message_files(session: Session, message_id: str, rows: Sequence[MessageFile]) -> None:
+    """The files a question was asked with, replaced (Ask again reads them again, F9)."""
+    session.execute(delete_(MessageFile).where(MessageFile.message_id == message_id))
+    session.add_all(rows)
 
 
 def clear_sources(session: Session, message_id: str) -> None:
@@ -191,6 +274,31 @@ def masking_records(session: Session, message_ids: list[str]) -> list[MaskingRec
     return list(
         session.scalars(select(MaskingRecord).where(MaskingRecord.message_id.in_(message_ids)))
     )
+
+
+def searches_since(session: Session, service: str, since: datetime) -> int:
+    """Searches sent to a web search service since ``since``: what its monthly limit counts."""
+    query = select(func.count()).select_from(WebSearch).where(WebSearch.service == service)
+    return int(session.execute(query.where(WebSearch.created_at >= since)).scalar_one())
+
+
+def web_searches(session: Session, ids: Sequence[str]) -> Sequence[WebSearch]:
+    if not ids:
+        return []
+    return session.scalars(select(WebSearch).where(WebSearch.id.in_(ids))).all()
+
+
+def message_searches(session: Session, message_ids: Sequence[str]) -> Sequence[WebSearch]:
+    """The searches each answer used, oldest first."""
+    if not message_ids:
+        return []
+    stmt = select(WebSearch).where(WebSearch.message_id.in_(message_ids))
+    return session.scalars(stmt.order_by(WebSearch.created_at, WebSearch.id)).all()
+
+
+def web_search_allowed(session: Session) -> bool:
+    """Web search for the whole app (Settings, R1)."""
+    return lookups.setting_flag(session, "allow_web_search")
 
 
 def checks(session: Session, conversation_id: str) -> Sequence[KnowledgeCheck]:

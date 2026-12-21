@@ -2,7 +2,7 @@
 
 Data in %LOCALAPPDATA%\\AIOS, keys in Windows Credential Manager, hardware from the registry and
 the Win32 API (``hardware``), child processes in a kill-on-close Job Object (``job``), and what
-the Network security skill reads beyond connections and ports (``network``).
+the Network security skill reads beyond connections and ports (``network``, ``network_logs``).
 """
 
 import os
@@ -15,6 +15,7 @@ from aios_common.platforms.windows.hardware import GIB, hardware, ram_gb
 
 if TYPE_CHECKING:
     from aios_common.platforms.network import NetworkReader
+    from aios_common.platforms.network_logs import NetworkLogs
 
 __all__ = ["GIB", "WindowsPlatform", "ram_gb"]
 
@@ -63,6 +64,11 @@ class WindowsPlatform(Platform):
         from aios_common.platforms.windows.network import WindowsNetworkReader
 
         return WindowsNetworkReader(own_pids)
+
+    def network_logs(self) -> "NetworkLogs":
+        from aios_common.platforms.windows.network_logs import WindowsNetworkLogs
+
+        return WindowsNetworkLogs()
 
     def hardware(self, disk: Path) -> Hardware:
         return hardware(disk)

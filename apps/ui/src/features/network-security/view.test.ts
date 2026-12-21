@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { NetworkFinding, NetworkSnapshot } from '@aios/bridge-contract'
-import { accessWords, findingView, snapshotView } from './view'
+import { platform } from '@/lib/platform'
+import { accessWords, adminFolders, findingView, snapshotView } from './view'
 import { COULD_NOT_CHECK } from './words'
 
 const AT = '2026-12-04T09:40:00Z'
@@ -58,5 +59,69 @@ describe('Network security in words', () => {
     expect(accessWords([{ who: 'Jeder', sid: 'S-1-1-0', rights: 'read' }])).toBe('Everyone, to read')
     expect(accessWords([])).toBe('Nobody')
     expect(accessWords(null)).toBeNull()
+  })
+
+  it('words the failed sign-ins finding, without a verdict and without the names typed', () => {
+    const burst = { source: '192.168.1.23', place: 'local_network' as const, count: 41, started_at: AT, ended_at: AT, minutes: 10 }
+    const findings: NetworkFinding[] = [
+      { id: '6', kind: 'failed_sign_ins', label: 'new', ...base, burst: { ...burst, workstation: 'KALI', logon_types: [3, 10], unknown_accounts: 30 } },
+    ]
+    const [signIns] = findings.map(findingView)
+    expect(signIns.steps.length).toBeGreaterThan(1)
+    expect(JSON.stringify(signIns)).not.toMatch(/\b(safe|secure|protected|threat|attack|hacker|scan|score)\b/i)
+    expect(signIns.subject).toBe('sign_in')
+    expect(signIns.sentence).toBe('41 failed sign-in attempts to this computer in 10 minutes, from one device on your network.')
+    expect(signIns.first_step).toBe('Find that device.')
+    expect(signIns.facts.find((x) => x.k === 'Names tried that are not accounts here')?.v).toBe('30 of 41')
+    expect(signIns.steps.some((s) => s.includes('Remote Desktop'))).toBe(true)
+  })
+
+  it('says every program can read the logs while administrator mode is on', () => {
+    expect(platform.network.admin.everyProgram).toMatch(/every program you run/)
+    expect(platform.network.admin.changes.join(' ')).toMatch(/every program you run/)
+  })
+
+  it('says which folders are watched, which could not be found, and why none are', () => {
+    const on = { on: true }
+    expect(adminFolders({ ...on, folders: ['desktop', 'documents', 'pictures'] })).toBe('Desktop, Documents, Pictures')
+    expect(adminFolders({ ...on, folders: ['desktop'], folders_unread: ['documents'] })).toBe(
+      'Desktop. Documents not watched: Windows did not say where it is, or it is outside your user folder.',
+    )
+    expect(adminFolders({ ...on, folders: ['documents'], folders_unread: ['desktop', 'pictures'] })).toBe(
+      'Documents. Desktop not watched: Windows did not say where it is, or it is outside your user folder. ' +
+        'Pictures not watched: Windows did not say where it is, or it is outside your user folder.',
+    )
+    expect(adminFolders({ ...on, folders: [], folders_unread: ['pictures'] })).toBe(
+      'Pictures not watched: Windows did not say where it is, or it is outside your user folder.',
+    )
+    // Switched on before folders were watched: the way to add them, not "None found".
+    expect(adminFolders({ ...on, folders: [], folders_off: 'update' })).toMatch(/off and on again/)
+    expect(adminFolders({ ...on, folders: [], folders_off: 'company' })).toMatch(/organisation's Sysmon/)
+    expect(adminFolders({ ...on, folders: [], folders_off: 'not_read' })).toMatch(/not being read/)
+    expect(adminFolders({ ...on, folders: [] })).toBe('None found')
+  })
+
+  it('words a burst of file changes with counts and folders, never file names', () => {
+    const fileBurst = { program_name: 'run.exe', program_path: 'C:\\Users\\Public\\run.exe', folders: ['documents' as const, 'pictures' as const], made: 60, deleted: 60, count: 120, started_at: AT, ended_at: AT, minutes: 2 }
+    const view = findingView({ id: '9', kind: 'folder_burst', label: 'new', ...base, file_burst: fileBurst })
+    expect(view.subject).toBe('files')
+    expect(view.sentence).toBe('120 files in Documents and Pictures were changed within 2 minutes by one program, run.exe.')
+    expect(view.facts.find((x) => x.k === 'Files deleted')?.v).toBe('60')
+    expect(JSON.stringify(view)).not.toMatch(/\b(safe|secure|protected|threat|attack|hacker|scan|score)\b/i)
+  })
+
+  it('words a known warning sign and names the rule and its author', () => {
+    const pattern = { rule_id: 'r', title: 'Outbound RDP Connections Over Non-Standard Tools', author: 'Markus Neis', url: 'https://github.com/SigmaHQ/sigma', group: 'remote_desktop' as const, program_name: 'tool.exe', program_path: 'C:\\Users\\Sam\\Downloads\\tool.exe', address: '198.51.100.9', port: 3389, count: 2 }
+    const view = findingView({ id: '10', kind: 'known_pattern', label: 'new', ...base, pattern })
+    expect(view.subject).toBe('pattern')
+    expect(view.sentence).toBe("tool.exe opened a Remote Desktop connection, and is not Windows' own Remote Desktop.")
+    expect(view.facts.find((x) => x.k === 'Rule by')?.v).toContain('Markus Neis')
+    expect(view.facts.find((x) => x.k === 'Address and port')?.v).toBe('198.51.100.9:3389')
+    expect(JSON.stringify(view)).not.toMatch(/\b(safe|secure|protected|threat|attack|hacker|scan|score)\b/i)
+  })
+
+  it('names the log a gap is about', () => {
+    const snap: NetworkSnapshot = { checked_at: AT, connected: [], listening: [], firewall: null, shares: null, unchecked: [{ part: 'logs', reason: 'not_on', item: 'activity_log' }] }
+    expect(snapshotView(snap).unchecked[0].what).toBe('Activity log (Sysmon, built into Windows 11)')
   })
 })

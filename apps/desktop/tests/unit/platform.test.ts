@@ -51,7 +51,7 @@ describe("platform layer", () => {
   });
 });
 
-describe("macOS platform layer (ADR 0019, not shipped)", () => {
+describe("macOS platform layer (ADR 0022, not shipped)", () => {
   it("starts the bundled backend with only home and temp, in its own process group", async () => {
     const { platformFor } = await import("../../src/main/platform/index.js");
     const mac = platformFor("darwin");

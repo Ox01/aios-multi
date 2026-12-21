@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from aios_backend.components import Components, ComponentState
-from aios_backend.engine import Engine, EngineBusy, EngineError, EngineManager, NoModel
+from aios_backend.engine import Engine, EngineBusy, EngineError, EngineManager, NoModel, launcher
 from aios_backend.engine.job import ChildJob
 from aios_backend.engine.launcher import EXE, Device, parse_device_list, parse_devices
 from aios_backend.engine.manager import Build
@@ -294,6 +294,44 @@ def test_devices_report_free_memory_and_built_in_graphics() -> None:
     assert parse_devices(listing)[0].integrated is None  # not reported: unknown
 
 
+def test_devices_from_the_engine_b12111_verbose_log() -> None:
+    """b12111 prints "uma" only at debug level, with a time and level in front of each line."""
+    listing = (
+        "Available devices:\n"
+        "  Vulkan0: Intel(R) Iris(R) Xe Graphics (ADL GT2) (23831 MiB, 21326 MiB free)\n"
+        "  Vulkan1: NVIDIA GeForce RTX 3070 Ti Laptop GPU (8192 MiB, 7824 MiB free)\n"
+    )
+    log = (
+        "0.00.076.917 D ggml_vulkan: Found 2 Vulkan devices:\n"
+        "0.00.077.045 D ggml_vulkan: 0 = Intel(R) Iris(R) Xe Graphics (ADL GT2) (Intel open-source"
+        " Mesa driver) | uma: 1 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 49152"
+        " | int dot: 1 | matrix cores: none\n"
+        "0.00.077.157 D ggml_vulkan: 1 = NVIDIA GeForce RTX 3070 Ti Laptop GPU (NVIDIA) | uma: 0 |"
+        " fp16: 1 | bf16: 1 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 1 |"
+        " matrix cores: NV_coopmat2\n"
+    )
+    assert parse_devices(listing, log) == [
+        Device("Vulkan0", 23831, 21326, integrated=True),
+        Device("Vulkan1", 8192, 7824, integrated=False),
+    ]
+
+
+def test_the_device_probe_asks_for_the_verbose_lines_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """--list-devices lists and exits at once, so --verbose must come before it."""
+    (tmp_path / EXE).write_bytes(b"")
+    seen: list[list[str]] = []
+
+    def run(args: list[str], **kw: object) -> subprocess.CompletedProcess[bytes]:
+        seen.append(args)
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    monkeypatch.setattr(launcher.subprocess, "run", run)
+    launcher.probe_devices(tmp_path, tmp_path / "temp")
+    assert seen[0][1:] == ["--verbose", "--list-devices"]
+
+
 def test_d06_turning_safe_mode_on_stops_an_idle_gpu_engine(tmp_path: Path) -> None:
     fakes = FakeEngines(gpus=["Vulkan0"])
     m, c = setup(tmp_path, fakes, vulkan=True)
@@ -447,7 +485,7 @@ def test_free_graphics_memory_is_read_only_when_it_means_something(tmp_path: Pat
 
 
 def test_metal_is_the_gpu_build_where_the_platform_names_it(tmp_path: Path) -> None:
-    # macOS (ADR 0019): the GPU build is metal/, not vulkan/; everything else is the same.
+    # macOS (ADR 0022): the GPU build is metal/, not vulkan/; everything else is the same.
     fakes = FakeEngines(gpus=["MTL0"], fail={"metal"})
     m, c = setup(tmp_path, fakes, gpu_build=Build.METAL)
     (tmp_path / "llama" / "metal").mkdir()
@@ -469,7 +507,7 @@ def test_the_gpu_build_comes_from_the_platform_layer(tmp_path: Path) -> None:
 
 
 def test_devices_share_the_system_memory_where_the_platform_says_so() -> None:
-    # macOS (ADR 0019): the chip's graphics use the system memory, so its free memory must not
+    # macOS (ADR 0022): the chip's graphics use the system memory, so its free memory must not
     # be counted on top of the computer's. The platform layer says so, not the device's name.
     listing = "Available devices:\n  MTL0: Apple M2 Pro (21845 MiB, 21844 MiB free)\n"
     assert parse_devices(listing, shares_memory=True) == [Device("MTL0", 21845, 21844, True)]

@@ -18,12 +18,16 @@ import type {
   SkillEntry as LiveSkillEntry,
   Message as LiveMessage,
   Project as LiveProject,
+  SavedDraft as LiveSavedDraft,
+  SavedResult as LiveSavedResult,
+  SavedSummary as LiveSavedSummary,
   Settings as LiveSettings,
 } from "@aios/bridge-contract";
 import type { Conversation, EvidenceEvent, Message, Project } from "@/lib/types";
 import { kindOf, unreadableReason } from "@/data/knowledge";
 import { pickAnswer } from "./answers";
 import { SimNetwork } from "./networkSecurity";
+import { SIM_SEARCH_SERVICES } from "./searchServices";
 import { SIM_CATALOGUE, SIM_HARDWARE } from "./catalogue";
 import {
   SEED_CHECKPOINTS,
@@ -191,11 +195,14 @@ const state = {
   knowledge: [] as LiveKnowledgeDoc[],
   /** Collections left out of automatic use (whole-library spec R11). */
   offCollections: new Set<string>(),
+  /** Saved results (v1.1): the preview keeps them in memory, with the documents they are. */
+  saved: new Map<string, LiveSavedResult>(),
   skills: [] as LiveInstalledSkill[],
   settings: {
     update_check: true,
     catalogue_check: true,
     safe_mode_cpu: false,
+    allow_web_search: true,
     default_model_id: SEED_INSTALLED_MODELS[0]?.id ?? null,
     voice_languages: null,
     knowledge_auto: true,
@@ -207,6 +214,41 @@ const state = {
     schema_version: 4,
   } as LiveSettings,
 };
+
+const SIM_CHAT_FILES = new Map<string, import("@aios/bridge-contract").ChatFile[]>();
+function simFiles(conversationId: string) {
+  return SIM_CHAT_FILES.get(conversationId) ?? [];
+}
+function simAddFiles(conversationId: string, picked: Array<{ name: string; size: number }>) {
+  const now = simFiles(conversationId);
+  const files: import("@aios/bridge-contract").ChatFile[] = [];
+  const refused: Array<{ name: string; reason: string }> = [];
+  for (const p of picked) {
+    const reason = unreadableReason(p.name);
+    if (reason) refused.push({ name: p.name, reason });
+    else if (now.length + files.length >= 10) refused.push({ name: p.name, reason: "A conversation can use 10 files at once. Remove one to add another." });
+    else
+      files.push({
+        id: `file-${Math.random().toString(36).slice(2, 10)}`,
+        conversation_id: conversationId,
+        name: p.name,
+        kind: kindOf(p.name),
+        size_bytes: p.size,
+        pages: p.name.endsWith(".pdf") ? 42 : null,
+        status: "reading",
+        problem: null,
+        has_secret: false,
+        kept: false,
+        added_at: new Date().toISOString(),
+      });
+  }
+  SIM_CHAT_FILES.set(conversationId, [...now, ...files]);
+  setTimeout(() => {
+    for (const f of files) f.status = "ready";
+  }, 1200);
+  if (files.length || refused.length) record("file_added", { actor: "user", payload: { files: files.length, refused: refused.length } });
+  return { files: files.map((f) => ({ ...f })), refused };
+}
 
 function record(
   event_type: string,
@@ -443,6 +485,79 @@ function simAdd(path: string, collection: string): LiveKnowledgeDoc {
   return doc;
 }
 
+// ------------------------------------------------------------------ Save to my knowledge (v1.1)
+const SIM_SAVED_KIND = "Saved result";
+const SIM_SAVED_COLLECTION = "Saved from conversations";
+
+function simDone(conversationId: string): LiveMessage[] {
+  return state.messages.filter((m) => m.conversation_id === conversationId && m.status === "complete" && m.content.trim());
+}
+
+/** The answers with their questions (the preview has no sources to list). */
+function simAnswers(conversationId: string): { message_id: string; question: string; answer: string }[] {
+  let question = "";
+  const out: { message_id: string; question: string; answer: string }[] = [];
+  for (const m of simDone(conversationId)) {
+    if (m.role === "user") question = m.content;
+    else out.push({ message_id: m.id, question, answer: m.content });
+  }
+  return out;
+}
+
+function simSavedOf(conversationId: string, messageId?: string | null): LiveSavedResult | undefined {
+  return [...state.saved.values()].find((r) =>
+    messageId ? r.kind === "answer" && r.message_id === messageId : r.kind === "conversation" && r.conversation_id === conversationId,
+  );
+}
+
+/** The preview's summary: the first question and the last answer, as the local AI would shape it. */
+function simSummary(conversationId: string): LiveSavedSummary | null {
+  const answers = simAnswers(conversationId);
+  if (!answers.length) return null;
+  const clip = (t: string) => (t.length > 400 ? `${t.slice(0, 400)}…` : t);
+  return {
+    asked: clip(answers[0]!.question),
+    concluded: clip(answers.at(-1)!.answer),
+    decided: "Nothing was decided.",
+    still_open: "Nothing is open.",
+  };
+}
+
+function simSavedDraft(conversationId: string, messageId?: string): LiveSavedDraft {
+  const c = conversation(conversationId);
+  const all = simAnswers(c.id);
+  const target = messageId ? all.filter((a) => a.message_id === messageId) : all;
+  if (messageId && !target.length) fail("message_not_found");
+  const before = simSavedOf(c.id, messageId);
+  const kept = new Set(before?.answers.map((a) => a.message_id) ?? []);
+  const done = simDone(c.id).length;
+  const summary = messageId ? null : before?.summary ?? simSummary(c.id);
+  return {
+    kind: messageId ? "answer" : "conversation",
+    conversation_id: c.id,
+    message_id: messageId ?? null,
+    title: before?.title ?? (messageId ? target[0]!.question.slice(0, 200) || "Saved answer" : c.title),
+    summary,
+    summary_state: messageId ? "none" : before?.summary ? "kept" : summary ? "written" : "no_result",
+    flagged: [],
+    answers: target.map((a) => ({ ...a, kept: Boolean(messageId) || kept.has(a.message_id) })),
+    sources: [],
+    messages: done,
+    project_name: state.projects.find((p) => p.id === c.project_id)?.name ?? "",
+    saved: before ? { doc_id: before.doc_id, at: before.updated_at, newer: Math.max(0, done - before.covers) } : null,
+  };
+}
+
+const simSummaryText = (summary: LiveSavedSummary | null | undefined) =>
+  summary
+    ? [
+        `Asked: ${summary.asked}`,
+        `Concluded: ${summary.concluded}`,
+        `Decided: ${summary.decided}`,
+        `Still open: ${summary.still_open}`,
+      ].join("\n")
+    : "";
+
 const project = (id: string) => state.projects.find((p) => p.id === id) ?? fail("project_not_found");
 const conversation = (id: string) => state.conversations.find((c) => c.id === id) ?? fail("conversation_not_found");
 const touch = <T extends { updated_at: string }>(x: T): T => Object.assign(x, { updated_at: now() });
@@ -678,6 +793,9 @@ export const simBridge: AiosBridge = {
         kind: "configured",
         enabled: false,
       },
+      // The preview cannot link a search service: both rows stay closed.
+      { id: "linked-staan", host: "api.staan.ai", port: 443, purpose: "Staan web search", kind: "search", enabled: false },
+      { id: "linked-brave", host: "api.search.brave.com", port: 443, purpose: "Brave Search web search", kind: "search", enabled: false },
     ],
     checkForUpdates: async () => {
       await wait(1400);
@@ -842,7 +960,16 @@ export const simBridge: AiosBridge = {
   },
 
   conversations: {
-    list: async (projectId) => state.conversations.filter((c) => c.project_id === projectId).map((c) => ({ ...c })),
+    list: async (projectId) =>
+      state.conversations
+        .filter((c) => c.project_id === projectId)
+        .map((c) => {
+          const saved = simSavedOf(c.id);
+          return {
+            ...c,
+            saved: saved ? { doc_id: saved.doc_id, at: saved.updated_at, newer: Math.max(0, simDone(c.id).length - saved.covers) } : null,
+          };
+        }),
     create: async (projectId, title) => {
       const p = project(projectId);
       const c: LiveConversation = {
@@ -864,7 +991,10 @@ export const simBridge: AiosBridge = {
       record("conversation_created", { project_id: p.id, conversation_id: c.id });
       return { ...c };
     },
-    update: async (id, patch) => ({ ...touch(Object.assign(conversation(id), patch)) }),
+    // The preview cannot link a search service, so Search the web cannot be switched on.
+    update: async (id, patch) => (patch.web_search ? fail("search_not_linked") : { ...touch(Object.assign(conversation(id), patch)) }),
+    searchSuggest: async () => fail("search_not_linked"),
+    searchRun: async () => fail("search_not_linked"),
     remove: async (id) => {
       const c = conversation(id);
       state.conversations = state.conversations.filter((x) => x.id !== id);
@@ -932,6 +1062,8 @@ export const simBridge: AiosBridge = {
     link: async () => fail("resource_key_missing"),
     unlink: async () => undefined,
     setLimit: async () => fail("resource_not_found"),
+    setLanguage: async () => fail("resource_not_found"),
+    searchServices: async () => SIM_SEARCH_SERVICES,
     prices: async () => SIM_PRICES,
     checkPrices: async () => SIM_PRICES,
     openPage: async () => false,
@@ -981,6 +1113,27 @@ export const simBridge: AiosBridge = {
       simNetwork.deleteFindings();
       record("skill_findings_deleted", { actor: "user", payload: { skill_id: "network-security", version: "1.0", own: false } });
     },
+    setAdmin: async (on) => simNetwork.setAdmin(on),
+    history: async () => simNetwork.history(),
+  },
+  // Files in a conversation (sim): kept in memory, read after a moment like the backend's queue.
+  attachments: {
+    list: async (conversationId) => simFiles(conversationId).map((f) => ({ ...f })),
+    pick: async (conversationId) => simAddFiles(conversationId, [{ name: "Supply contract.pdf", size: 420_000 }]),
+    add: async (conversationId, files) =>
+      simAddFiles(
+        conversationId,
+        files.map((f) => ({ name: String((f as { name?: unknown }).name ?? "File"), size: Number((f as { size?: unknown }).size ?? 0) })),
+      ),
+    remove: async (conversationId, fileId) => {
+      SIM_CHAT_FILES.set(conversationId, simFiles(conversationId).filter((f) => f.id !== fileId));
+      record("file_removed", { actor: "user", payload: { file_id: fileId } });
+    },
+    keep: async (conversationId, fileId) => {
+      const file = simFiles(conversationId).find((f) => f.id === fileId) ?? fail("file_not_found");
+      file.kept = true;
+      return { ...file };
+    },
   },
   knowledge: {
     list: async () => [...state.knowledge].reverse(),
@@ -1004,6 +1157,8 @@ export const simBridge: AiosBridge = {
     remove: async (id) => {
       const doc = state.knowledge.find((d) => d.id === id) ?? fail("document_not_found");
       state.knowledge = state.knowledge.filter((d) => d !== doc);
+      state.saved.delete(doc.id);
+      for (const m of state.messages) if (m.saved_doc_id === doc.id) m.saved_doc_id = null;
       record("knowledge_removed", { actor: "user", payload: { kind: doc.kind } });
     },
     pathOf: (file) => ("name" in file && typeof file.name === "string" ? file.name : ""),
@@ -1028,6 +1183,93 @@ export const simBridge: AiosBridge = {
       else state.offCollections.add(name);
       return simCollections();
     },
+    savedDraft: async (conversationId, messageId) => simSavedDraft(conversationId, messageId),
+    save: async (input) => {
+      const c = conversation(input.conversation_id);
+      const before = simSavedOf(c.id, input.message_id);
+      const keep = new Set(input.keep);
+      const answers = simAnswers(c.id).filter((a) => keep.has(a.message_id));
+      const summary = input.message_id ? null : (input.summary ?? null);
+      if (!summary && !answers.length) fail("nothing_to_save");
+      const at = now();
+      let doc = before ? state.knowledge.find((d) => d.id === before.doc_id) : undefined;
+      if (!doc) {
+        doc = {
+          id: newId(),
+          name: input.title,
+          kind: SIM_SAVED_KIND,
+          size_bytes: 0,
+          pages: null,
+          collection: SIM_SAVED_COLLECTION,
+          origin: "",
+          added_at: at,
+          status: "ready",
+          problem: null,
+        };
+        state.knowledge.push(doc);
+      }
+      const text = [simSummaryText(summary), ...answers.map((a) => `${a.question}\n${a.answer}`)].join("\n\n");
+      Object.assign(doc, { name: input.title, size_bytes: text.length, doc_date: at, file_date: at });
+      const result: LiveSavedResult = {
+        doc_id: doc.id,
+        kind: input.message_id ? "answer" : "conversation",
+        title: input.title,
+        saved_at: before?.saved_at ?? at,
+        updated_at: at,
+        conversation_id: c.id,
+        conversation_deleted: false,
+        conversation_title: c.title,
+        message_id: input.message_id ?? null,
+        project_id: c.project_id,
+        project_name: state.projects.find((p) => p.id === c.project_id)?.name ?? "",
+        summary,
+        summary_by: summary ? (input.summary_by ?? (input.summary_edited ? "person" : "aios")) : "none",
+        edited: Boolean(summary) && input.summary_edited,
+        answers,
+        sources: [],
+        covers: simDone(c.id).length,
+      };
+      state.saved.set(doc.id, result);
+      doc.saved = {
+        kind: result.kind,
+        project_id: c.project_id,
+        project_name: result.project_name,
+        conversation_id: c.id,
+        conversation_title: c.title,
+        message_id: result.message_id,
+        conversation_deleted: false,
+        covers: result.covers,
+      };
+      if (input.message_id) {
+        const m = state.messages.find((x) => x.id === input.message_id);
+        if (m) m.saved_doc_id = doc.id;
+      }
+      record("knowledge_saved", {
+        actor: "user",
+        conversation_id: c.id,
+        payload: { doc_id: doc.id, kind: result.kind, update: Boolean(before), answers: answers.length, sources: 0 },
+      });
+      return result;
+    },
+    saved: async (docId) => {
+      const r = state.saved.get(docId) ?? fail("saved_result_not_found");
+      return { ...r, conversation_deleted: !state.conversations.some((c) => c.id === r.conversation_id) };
+    },
+    editSaved: async (docId, patch) => {
+      const r = state.saved.get(docId) ?? fail("saved_result_not_found");
+      if (patch.title) r.title = patch.title;
+      if (patch.summary && r.kind === "conversation") {
+        r.summary = patch.summary;
+        r.edited = true;
+        if (r.summary_by === "none") r.summary_by = "person";
+      }
+      r.updated_at = now();
+      const doc = state.knowledge.find((d) => d.id === docId);
+      if (doc) doc.name = r.title;
+      record("knowledge_saved_edited", { actor: "user", payload: { doc_id: docId } });
+      return { ...r };
+    },
+    savedLinks: async () => 0, // the preview's saved results name no documents
   },
 
   search: {

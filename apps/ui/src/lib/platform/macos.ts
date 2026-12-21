@@ -1,6 +1,6 @@
 import type { PlatformText } from "./types";
 
-/** macOS on Apple silicon: being ported, not shipped yet (ADR 0019). */
+/** macOS on Apple silicon: being ported, not shipped yet (ADR 0022). */
 export const MACOS: PlatformText = {
   id: "macos",
   os: "macOS",
@@ -48,6 +48,33 @@ export const MACOS: PlatformText = {
       not_this_os: "AIOS reads this only on Windows so far.",
       timeout: "macOS did not answer in time. The next check tries again.",
       failed: "macOS answered with an error. The next check tries again.",
+      not_on: "Administrator mode is not available on macOS yet.",
+      overwritten:
+        "macOS deleted some of its oldest entries to make room before AIOS read them, so those were not checked. The next check reads on from here.",
+    },
+    // Administrator mode (failed sign-ins, the activity log, folder watch, known warning signs)
+    // reads Windows' logs only so far: on a Mac it is not offered, and these names are not shown.
+    admin: {
+      logs: { sign_ins: "Failed sign-ins (macOS logs)", activity_log: "Activity log (macOS logs)" },
+      changes: [],
+      signInPage: "System Settings › Users & Groups",
+      everyProgram: "",
+      folders: { desktop: "Desktop", documents: "Documents", pictures: "Pictures" },
+      foldersOff: {
+        update: "Not yet.",
+        not_read: "None, because macOS's logs are not read yet.",
+        company: "None.",
+      },
+      foldersUnread: "not watched: macOS did not say where it is, or it is outside your home folder.",
+      patterns: {
+        remote_access: "reached a remote-access service, such as AnyDesk or TeamViewer, and is not a browser.",
+        file_sharing: "reached a file-sharing site often used to take files away, such as MEGA.",
+        tor: "looked up a Tor (.onion) address.",
+        mining: "connected to a crypto-mining pool.",
+        windows_tool: "connected out. It is a macOS tool that normally never goes online.",
+        odd_folder: "connected out from a folder programs are not installed in, such as a temporary folder.",
+        remote_desktop: "opened a remote desktop connection, and is not macOS's own Screen Sharing.",
+      },
     },
   },
 };

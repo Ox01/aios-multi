@@ -1,6 +1,6 @@
 # Signed release build (B-04, B-05, B-06). Runs when a version tag is pushed: git tag v0.1.0 && git push origin v0.1.0
 #
-# The same build as CI (ADR 0019): engines.yml builds and tests the engines, package.yml builds and
+# The same build as CI (ADR 0022): engines.yml builds and tests the engines, package.yml builds and
 # smoke-tests the backend and packages the app, here with signing on. Only the shipped target
 # (win-x64) is released.
 #
@@ -35,15 +35,16 @@ jobs:
   publish:
     needs: package
     runs-on: windows-latest
+    timeout-minutes: 30
     permissions:
       contents: write          # create the draft GitHub release
     env:
       AIOS_TARGET: win-x64     # build/targets.json: read by the update feed
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with: { node-version-file: .nvmrc }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with: { name: aios-win-x64-signed, path: . }
       - name: Stage (and upload, if configured) the update feed (B-06)
         run: node tools/release/publish-update-feed.mjs apps/desktop/release

@@ -5,11 +5,17 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { AiosBridge } from "@aios/bridge-contract";
 
+// The platform id, given by main as a launch argument (window.ts). Main chooses it; the sandboxed
+// preload only passes it on. A literal here: the preload bundles nothing at run time.
+const PLATFORM_ARG = "--aios-platform=";
+const platformId = process.argv.find((a) => a.startsWith(PLATFORM_ARG))?.slice(PLATFORM_ARG.length);
+
 // Results are validated with zod in main before they arrive here.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const invoke = (method: string, ...args: unknown[]): Promise<any> => ipcRenderer.invoke("aios:invoke", method, ...args);
 
 const bridge: AiosBridge = {
+  ...(platformId ? { platform: platformId } : {}),
   system: {
     platform: () => invoke("system.platform"),
     health: () => invoke("system.health"),
@@ -69,10 +75,12 @@ const bridge: AiosBridge = {
     setProvider: (id, to, confirmed, resourceId, modelId) =>
       invoke("conversations.setProvider", id, to, confirmed, resourceId, modelId),
     messages: (id) => invoke("conversations.messages", id),
-    send: (id, text, knowledgeIds, allowed, sendOnce, mode) =>
-      invoke("conversations.send", id, text, knowledgeIds, allowed, sendOnce, mode),
-    regenerate: (id, allowed, knowledgeIds, sendOnce, mode) =>
-      invoke("conversations.regenerate", id, allowed, knowledgeIds, sendOnce, mode),
+    send: (id, text, knowledgeIds, allowed, sendOnce, mode, searchId, attachmentIds) =>
+      invoke("conversations.send", id, text, knowledgeIds, allowed, sendOnce, mode, searchId, attachmentIds),
+    searchSuggest: (id, input) => invoke("conversations.searchSuggest", id, input),
+    searchRun: (id, searchId, words) => invoke("conversations.searchRun", id, searchId, words),
+    regenerate: (id, allowed, knowledgeIds, sendOnce, mode, searchId) =>
+      invoke("conversations.regenerate", id, allowed, knowledgeIds, sendOnce, mode, searchId),
     startCheck: (id, messageId) => invoke("conversations.startCheck", id, messageId),
     checks: (id) => invoke("conversations.checks", id),
     stopCheck: (id, checkId) => invoke("conversations.stopCheck", id, checkId),
@@ -91,9 +99,11 @@ const bridge: AiosBridge = {
   },
   resources: {
     list: () => invoke("resources.list"),
-    link: (id, monthlyLimit) => invoke("resources.link", id, monthlyLimit),
+    link: (id, monthlyLimit, language) => invoke("resources.link", id, monthlyLimit, language),
     unlink: (id) => invoke("resources.unlink", id),
     setLimit: (id, monthlyLimit) => invoke("resources.setLimit", id, monthlyLimit),
+    setLanguage: (id, language) => invoke("resources.setLanguage", id, language),
+    searchServices: () => invoke("resources.searchServices"),
     prices: () => invoke("resources.prices"),
     checkPrices: () => invoke("resources.checkPrices"),
     openPage: (url) => invoke("resources.openPage", url),
@@ -104,6 +114,8 @@ const bridge: AiosBridge = {
     seen: () => invoke("networkSecurity.seen"),
     explain: (findingId) => invoke("networkSecurity.explain", findingId),
     deleteFindings: () => invoke("networkSecurity.deleteFindings"),
+    setAdmin: (on) => invoke("networkSecurity.setAdmin", on),
+    history: () => invoke("networkSecurity.history"),
   },
   skills: {
     list: () => invoke("skills.list"),
@@ -128,6 +140,11 @@ const bridge: AiosBridge = {
     setAutoUse: (name, autoUse) => invoke("knowledge.setAutoUse", name, autoUse),
     searchModel: () => invoke("knowledge.searchModel"),
     downloadSearchModel: () => invoke("knowledge.downloadSearchModel"),
+    savedDraft: (conversationId, messageId) => invoke("knowledge.savedDraft", conversationId, messageId),
+    save: (input) => invoke("knowledge.save", input),
+    saved: (docId) => invoke("knowledge.saved", docId),
+    editSaved: (docId, patch) => invoke("knowledge.editSaved", docId, patch),
+    savedLinks: (docId) => invoke("knowledge.savedLinks", docId),
     // A dropped file's place on disk; only the path string crosses to the backend, never the file.
     pathOf: (file) => {
       try {
@@ -136,6 +153,35 @@ const bridge: AiosBridge = {
         return "";
       }
     },
+  },
+  // Files in a conversation (B3): the picker runs in main; for a drop or a paste the path of each
+  // File is worked out here. The window never passes a path of its own.
+  attachments: {
+    list: (conversationId) => invoke("attachments.list", conversationId),
+    pick: (conversationId) => invoke("attachments.pick", conversationId),
+    add: async (conversationId, files) => {
+      const paths: string[] = [];
+      const refused: Array<{ name: string; reason: string }> = [];
+      for (const file of files) {
+        let path = "";
+        try {
+          path = webUtils.getPathForFile(file as File);
+        } catch {
+          path = "";
+        }
+        if (path) paths.push(path);
+        else
+          refused.push({
+            name: String((file as File).name ?? "").slice(0, 260) || "Item",
+            reason: "This is not a file on this computer, so AIOS cannot add it.",
+          });
+      }
+      if (!paths.length) return { files: [], refused };
+      const added = await invoke("attachments.addPaths", conversationId, paths.slice(0, 50));
+      return { files: added.files, refused: [...added.refused, ...refused] };
+    },
+    remove: (conversationId, fileId) => invoke("attachments.remove", conversationId, fileId),
+    keep: (conversationId, fileId) => invoke("attachments.keep", conversationId, fileId),
   },
   evidence: {
     list: (projectId) => invoke("evidence.list", projectId),

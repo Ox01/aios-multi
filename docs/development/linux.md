@@ -14,7 +14,7 @@ Commands that are the same on every OS are in the [README](../../README.md#every
 | Git | any | |
 | Node.js | **22** (pinned in `.nvmrc`) | Node 23+ breaks Electron's install; `pnpm` refuses other versions |
 | pnpm | 9.12.0 | Comes from corepack (pinned in `package.json`) |
-| uv | latest | Installs Python 3.12 and the Python packages |
+| uv | 0.12.22 or newer (`required-version` in `pyproject.toml`) | Installs Python 3.12 and the Python packages |
 | ninja, a C/C++ compiler | any recent | Only to build llama-server or whisper-server yourself |
 
 ```bash
@@ -37,6 +37,8 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 # open a new terminal, then:
 uv python install 3.12
 ```
+
+uv older than 0.12.22 refuses to run in this repository. Upgrade it with `uv self update`.
 
 ## 2. Get the code and install dependencies
 
@@ -87,7 +89,7 @@ uv run python tools/smoke_backend.py
 
 The smoke test checks that the evidence writer starts and enforces its token, and that the
 backend program starts and then refuses this OS with the platform error, as it must until Linux
-ships. There is no installer for Linux yet: the package formats are an open decision (ADR 0019,
+ships. There is no installer for Linux yet: the package formats are an open decision (ADR 0022,
 D3), so do not run `pnpm package:linux`.
 
 ## Troubleshooting

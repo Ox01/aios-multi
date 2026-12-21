@@ -125,7 +125,8 @@ class Streamed:
         # just about to wait on this socket: closed under it, the socket's number goes to the
         # next file or socket the process opens, and the reader waits on that one instead (found
         # on macOS: the answer did not end after Stop). Close it here only if the reader has not
-        # within a moment: it is not reading, or a shutdown does not wake it on this OS.
+        # within a moment: it is not reading, or a shutdown does not wake it on this OS (Windows,
+        # where the engine went quiet; by then the reader is waiting, and a close wakes it).
         timer = threading.Timer(CLOSE_AFTER_S, self._close_if_open, args=(shut,))
         timer.daemon = True
         timer.start()

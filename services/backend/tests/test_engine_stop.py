@@ -119,11 +119,13 @@ def _socket(stream: engine_client.Streamed) -> socket.socket:
 
 
 @pytest.mark.parametrize("path", ["direct", "gateway"])
-def test_g02_stop_leaves_closing_the_socket_to_the_reader(path: str) -> None:
-    """Stop shuts the connection down but does not close it while the answer's own thread can
-    still read it. That thread may be just about to wait on the socket; closed under it, the
-    socket's number goes to the next file or socket the process opens, and the thread waits on
-    that one instead (found on macOS: the answer did not end after Stop). The reader closes it."""
+def test_g02_stop_does_not_close_the_socket_under_the_reader(path: str) -> None:
+    """Stop shuts the connection down but does not close it at once. The answer's own thread may
+    be just about to wait on the socket; closed under it, the socket's number goes to the next
+    file or socket the process opens, and the thread waits on that one instead (found on macOS:
+    the answer did not end after Stop). The answer still ends and its socket is closed: by the
+    reader as its read ends, or by Stop a moment later where a shutdown does not wake a read
+    (Windows, seen in CI)."""
     with quiet_engine(HEADERS + _chunk(FIRST_WORD)) as engine:
         stream = _answer(engine, path)
         assert next(stream) == "One"
@@ -131,11 +133,11 @@ def test_g02_stop_leaves_closing_the_socket_to_the_reader(path: str) -> None:
         stream.abort()
         assert stream.stop_report[0] == "shut"
         assert sock.fileno() != -1, "Stop closed the socket under the reader"
+        started = time.monotonic()
         with pytest.raises(Exception):  # noqa: B017 - ended by Stop
             next(stream)
-        assert sock.fileno() == -1, "the reader left its socket open"
-        time.sleep(engine_client.CLOSE_AFTER_S + 0.2)
-        assert "closed_late" not in stream.stop_report
+        assert time.monotonic() - started < engine_client.CLOSE_AFTER_S + 1
+        assert sock.fileno() == -1, "the socket was left open"
 
 
 def test_g02_stop_closes_the_socket_itself_when_the_reader_does_not() -> None:

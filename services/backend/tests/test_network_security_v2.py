@@ -291,7 +291,9 @@ def test_the_record_of_changes_counts_as_off_when_odd() -> None:
 def test_the_version_2_files_ship_as_plain_ascii_files(script: Path) -> None:
     script.read_bytes().decode("ascii")  # Windows PowerShell 5.1 reads no-BOM files as ANSI
     spec = Path(__file__).resolve().parents[3] / "build" / "backend" / "backend.spec"
-    assert '"platforms/windows/*.ps1", "platforms/windows/*.xml"' in spec.read_text(encoding="utf-8")
+    assert '"platforms/windows/*.ps1", "platforms/windows/*.xml"' in spec.read_text(
+        encoding="utf-8"
+    )
 
 
 def test_r7_administrator_mode_clears_no_log_and_runs_nothing_afterwards() -> None:

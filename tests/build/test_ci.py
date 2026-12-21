@@ -101,3 +101,15 @@ def test_release_builds_with_the_same_workflows_as_ci() -> None:
     assert "secrets: inherit" in release
     for own_build in ("build/engines/build.py", "build:llama", "build:whisper", "pyinstaller"):
         assert own_build not in release, own_build
+
+
+def test_macos_cross_os_runs_only_after_the_mac_made_its_packages() -> None:
+    """A macOS checks job GitHub cancelled for want of a runner made no packages: the jobs that
+    open them must not run then, or they fail on a missing artefact (ADR 0019)."""
+    macos = (WORKFLOWS / "macos.yml").read_text("utf-8")
+    job = re.search(r"^  cross-os:\n(?:    .*\n|\s*\n)*?    if: (.*)$", macos, re.M)
+    assert job is not None
+    condition = job.group(1)
+    assert "needs.checks.result == 'success'" in condition
+    assert "needs.checks.result == 'failure'" in condition
+    assert "!= 'skipped'" not in condition and "cancelled'" not in condition

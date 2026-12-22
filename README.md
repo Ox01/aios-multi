@@ -55,8 +55,8 @@ Set up your machine, then run the app, with the guide for your OS:
 | OS | Guide | What works there today |
 | --- | --- | --- |
 | Windows 10 and 11 | [docs/development/windows.md](docs/development/windows.md) | Everything: development, tests, installer (`pnpm package:win`) |
-| Linux | [docs/development/linux.md](docs/development/linux.md) | Development and tests (the CI runs here); no installer yet |
-| macOS 15 or later (Apple silicon) | [docs/development/macos.md](docs/development/macos.md) | Development and tests (CI runs them on macOS); no installer yet |
+| Linux | [docs/development/linux.md](docs/development/linux.md) | Development, tests (the CI runs here) and a test-build `.deb` for Ubuntu (`pnpm package:linux`) |
+| macOS 15 or later (Apple silicon) | [docs/development/macos.md](docs/development/macos.md) | Development, tests (CI runs them on macOS) and a test-build DMG (`pnpm package:mac`) |
 
 The same tools everywhere: Git, Node.js **22** (`.nvmrc`; Node 23+ breaks Electron's install),
 pnpm 9.12.0 (through corepack, pinned in `package.json`) and uv 0.12.22 or newer (installs Python

@@ -85,8 +85,10 @@ the process contract. Nothing in the rules is new: they are the Windows rules st
   ASCII-armoured GPG signature from `release.yml`; the key comes from repository secrets and the job
   fails without it. The Linux key needs no certificate authority.
 - **Shipped last (B14).** Both code layers keep `shipped = False` on Linux until the security
-  reviewer approves this ADR and the Linux rules in the process contract. Until then the installed
-  app refuses to start on Linux, and no Linux package leaves the team.
+  reviewer approves this ADR and the Linux rules in the process contract. Until then every Linux
+  package is a **test build** (ADR 0100): it starts so that the test machines can be used, says so
+  at every start, is never signed or released, and does not leave the team. Without that mark the
+  installed app refuses to start on Linux.
 
 **For the security reviewer.**
 - The AppArmor profile grants user namespaces to one program path. It is what lets the Chromium

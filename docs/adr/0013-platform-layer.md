@@ -35,4 +35,5 @@ real Python process running. Windows' venv `python.exe` starts it as a child.
 **Consequences.**
 - A port follows the checklist in `docs/platforms.md`: one new file per layer, build entries,
   CI runners and a security review. No feature code changes.
-- The installed app on another OS shows "This version of AIOS runs on Windows only" and quits.
+- The installed app on an OS that does not ship says so and quits, unless it is a test build of a
+  port (ADR 0100).

@@ -2,8 +2,9 @@
 
 What the maintainers do, in order, to release AIOS for Ubuntu 24.04 and 26.04 (AIOS for Linux
 Requirements v1.0, the "requirements" below). The code is written: the Linux platform layers, the
-`.deb`, CI and the release job (ADR 0019). The installed package does **not** start on Linux yet:
-`shipped = False` until the security review (B14). Nothing below is done by CI on its own.
+`.deb`, CI and the release job (ADR 0019). `shipped = False` until the security review (B14), so
+every package made now is a **test build** (ADR 0100): it starts, says so at every start, and is
+never signed or released. Nothing below is done by CI on its own.
 
 **Status on 2026-12-10:** CI green on every job, including the Linux engines (CPU and Vulkan), the
 package and its install check on clean `ubuntu:24.04` and `ubuntu:26.04` (fork run on `8695abb`).

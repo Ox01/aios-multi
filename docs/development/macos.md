@@ -5,12 +5,12 @@ ported ([ADR 0100](../adr/0100-build-targets.md)) and does not ship yet. It need
 (Sequoia) or later** on an Apple silicon Mac (ADR 0100, D7); Intel Macs are not supported. Development and the tests
 run here: CI runs the Python, TypeScript and end-to-end suites on a macOS runner
 (`.github/workflows/macos.yml`: on `main`, nightly, and on pull requests labelled `ci:macos`, since
-GitHub's macOS runners are scarce). The desktop app
-runs on the development fallback platform until the macOS platform layer lands, and there is no
-installer yet.
+GitHub's macOS runners are scarce). The desktop app runs on the macOS platform layer, and
+`pnpm package:mac` makes a test-build DMG (section 4).
 
-This guide has not yet been followed on a Mac by hand; the CI runs are the check. If a step
-differs on your machine, correct it here.
+The development steps have not been followed on a Mac by hand; the CI runs are the check. A DMG
+from CI has been opened in a macOS virtual machine (2026-12-09), not yet on a real Mac with a
+Metal graphics processor. If a step differs on your machine, correct it here.
 
 Commands that are the same on every OS are in the [README](../../README.md#everyday-commands).
 
@@ -74,9 +74,9 @@ with umask 077), keys in the login Keychain, hardware read with sysctl, and
 Metal as the GPU build. Electron main and the UI have their macOS layers too: the backend runs in
 its own process group, Electron keeps its own files in `.../AIOS/electron`, the app has a Mac
 menu (with Edit, so copy and paste work), the microphone goes through the macOS permission
-prompt, and the screens use macOS wording (Keychain, FileVault, ⌘K). macOS is not shipped yet,
-so the installed app and the backend's desktop profile refuse to start; development and test
-profiles run. The browser preview shows the macOS wording with `?platform=macos`.
+prompt, and the screens use macOS wording (Keychain, FileVault, ⌘K). macOS is not shipped yet:
+a packaged app starts because it is a test build (section 4), and without that mark the app and
+the backend's desktop profile refuse to start. Development and test profiles run. The browser preview shows the macOS wording with `?platform=macos`.
 
 ## 4. A test build of the app
 

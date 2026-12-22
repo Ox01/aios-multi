@@ -43,9 +43,6 @@ class Hardware:
     gpu_bandwidth_gbs: float | None = None
     # Physical processor cores (``cores`` counts logical processors); 0 if unknown.
     physical_cores: int = 0
-    # True when the graphics processor and the processor share one memory (Apple silicon): the
-    # model's memory then comes out of ``usable_ram_bytes``, there is no separate card memory.
-    unified_memory: bool = False
 
 
 def physical_cores() -> int:

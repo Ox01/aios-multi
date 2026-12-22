@@ -27,7 +27,7 @@ release. No Linux package leaves the team before the security review.
 ### 2.1 Required checks in the `protect-main` ruleset
 
 Required checks match by exact name, and a required name that is never reported blocks every PR
-("Expected — Waiting for status to be reported"). CI builds per target (ADR 0022): a check is
+("Expected — Waiting for status to be reported"). CI builds per target (ADR 0100): a check is
 named after its target's job, `<target> engines / <engine> <variant>` and `<target> package / build`
 (`docs/github-setup.md`).
 

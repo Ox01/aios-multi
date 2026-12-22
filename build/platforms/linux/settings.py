@@ -1,4 +1,4 @@
-"""Linux build settings (ADR 0022, ADR 0019 Linux port): what the shared build tools need to know
+"""Linux build settings (ADR 0100, ADR 0019 Linux port): what the shared build tools need to know
 about Linux.
 
 Loaded by path through ``targets.platform_settings(target)`` (``build/`` is not a package).

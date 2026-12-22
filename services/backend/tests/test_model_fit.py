@@ -1,12 +1,14 @@
 """apps/models/fit.py: where a model fits, how fast it writes, and which one is suggested."""
 
 import dataclasses
+import math
 
 import pytest
 
 from aios_backend.apps.models import catalogue, fit, hardware
 from aios_backend.apps.models.engine import GpuDevice
 from aios_backend.apps.models.models import HardwareProfile
+from aios_common.platforms import MacOSPlatform, WindowsPlatform
 
 GIB = 1024**3
 MIB = 1024**2
@@ -107,6 +109,81 @@ def test_a_model_without_room_on_the_drive_does_not_fit() -> None:
     e = entry(SMALL)
     disk_gb = (e.size_bytes + fit.WORKING_SPACE_BYTES) // GIB
     assert one(machine(free_disk_gb=disk_gb), e).problem == "disk"
+
+
+def test_on_the_processor_the_bigger_f16_cache_is_counted() -> None:
+    """The catalogue gives the context size at q8_0; the CPU build keeps an f16 cache, which
+    reads long conversations about 2.7 times faster and takes 1.88 times the memory."""
+    e = entry(SMALL)
+    per_token = e.context_bytes_per_token
+    assert per_token
+    base = e.size_bytes + fit.ENGINE_BUFFERS_BYTES + fit.SYSTEM_RESERVE_BYTES
+    f16 = base + per_token * fit.PROCESSOR_CACHE_FACTOR * fit.CONTEXT_TOKENS
+    assert one(machine(usable_ram_bytes=math.ceil(f16)), e).runs_on == "processor"
+    assert one(machine(usable_ram_bytes=math.floor(f16) - 1), e).problem == "memory"
+    q8 = base + per_token * fit.CONTEXT_TOKENS  # enough for q8_0, not for f16
+    assert one(machine(usable_ram_bytes=q8), e).problem == "memory"
+
+
+# ------------------------------------------------------------------ step size
+def _room_for(e: catalogue.Entry, step_bytes: int = 0) -> int:
+    """Free card memory that just holds the whole model with the given extra buffers."""
+    assert e.context_bytes_per_token
+    return (
+        e.size_bytes
+        + e.context_bytes_per_token * fit.CONTEXT_TOKENS
+        + fit.ENGINE_BUFFERS_BYTES
+        + fit.CARD_MARGIN_BYTES
+        + step_bytes
+    )
+
+
+def test_a_model_with_room_on_the_card_reads_in_the_biggest_step() -> None:
+    e = entry(MEDIUM)
+    x = one(machine(card_free_bytes=12 * GIB, usable_ram_bytes=30 * GIB), e)
+    assert x.runs_on == "card" and x.step == 4096
+
+
+def test_a_bigger_step_is_used_only_while_the_model_stays_on_the_card() -> None:
+    e = entry(MEDIUM)
+    steps = dict(e.card_step_bytes)
+    at = lambda free: one(machine(card_free_bytes=free, usable_ram_bytes=30 * GIB), e)  # noqa: E731
+    assert at(_room_for(e, steps[4096])).step == 4096
+    assert at(_room_for(e, steps[4096]) - 1).step == 2048
+    assert at(_room_for(e, steps[2048]) - 1).step == 512
+    assert at(_room_for(e) - 1).runs_on == "split"
+
+
+def test_a_dense_model_split_over_the_card_keeps_the_default_step() -> None:
+    """Measured on an 8 GB card with 6.1 GiB free: Standard wrote 31.6 tokens a second at 512,
+    23.9 at 2048 and 20.4 at 4096, as the bigger buffers pushed layers off the card."""
+    e = entry(MEDIUM)
+    x = one(machine(card_free_bytes=int(6.1 * GIB), usable_ram_bytes=30 * GIB), e)
+    assert x.runs_on == "split" and x.step == 512
+
+
+def test_a_mixture_of_experts_model_on_a_small_card_reads_in_the_biggest_step() -> None:
+    """Sage on the same card: reading 235 -> 823 tokens a second at 4096, writing unchanged.
+    The bigger buffers only move a few experts, a small share of what each word reads."""
+    e = entry(SAGE)
+    m = machine(ram_gb=32, card_free_bytes=int(6.1 * GIB), usable_ram_bytes=30 * GIB)
+    x = one(m, e)
+    default = one(m, dataclasses.replace(e, card_step_bytes=()))
+    assert x.runs_on == default.runs_on == "split" and x.step == 4096 and default.step == 512
+    assert x.tokens_per_second and default.tokens_per_second
+    assert x.tokens_per_second >= default.tokens_per_second * (1 - fit.STEP_WRITING_LOSS)
+    assert fit.step_size(e, m) == 4096
+
+
+@pytest.mark.parametrize(
+    ("entry_id", "card"), [(QWEN27, 40 * GIB), (SMALL, 0)], ids=["not-measured", "processor"]
+)
+def test_the_default_step_without_measured_buffers_or_without_a_card(
+    entry_id: str, card: int
+) -> None:
+    e = entry(entry_id)
+    m = machine(ram_gb=64, card_free_bytes=card, usable_ram_bytes=60 * GIB)
+    assert one(m, e).step == 512 and fit.step_size(e, m) == 512
 
 
 # ------------------------------------------------------------------ speed
@@ -366,11 +443,40 @@ def test_unified_memory_uses_the_graphics_processor_where_a_model_fits(ram_gb: i
     assert all(x.entry.size_bytes <= ram_gb * GIB for x in found if x.runs_on is not None)
 
 
-def test_unified_memory_keeps_the_free_memory_of_built_in_graphics() -> None:
+def test_unified_memory_counts_a_bigger_steps_buffers_in_the_one_budget() -> None:
+    """On a card the bigger step's buffers take card memory only; here they come out of the same
+    memory as everything else, so a step that no longer fits it is not chosen."""
+    big = 3 * GIB
+    e = entry(MEDIUM, context_bytes_per_token=0, card_step_bytes=((4096, big),))
+    needed = e.size_bytes + fit.ENGINE_BUFFERS_BYTES + fit.SYSTEM_RESERVE_BYTES
+    assert (
+        fit.step_size(e, apple(64, usable_ram_bytes=needed + big, card_free_bytes=48 * GIB)) == 4096
+    )
+    assert (
+        fit.step_size(e, apple(64, usable_ram_bytes=needed + big - 1, card_free_bytes=48 * GIB))
+        == 512
+    )
+
+
+def test_unified_memory_on_the_processor_needs_the_cpu_builds_bigger_cache() -> None:
+    e = entry(MEDIUM, context_bytes_per_token=64 * 1024)
+    at_q8 = e.size_bytes + 64 * 1024 * fit.CONTEXT_TOKENS + fit.ENGINE_BUFFERS_BYTES
+    x = one(apple(32, card_free_bytes=0, usable_ram_bytes=at_q8 + fit.SYSTEM_RESERVE_BYTES), e)
+    assert x.runs_on is None and x.problem == "memory"
+
+
+def test_unified_memory_keeps_the_free_memory_of_built_in_graphics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Shared memory is what the platform says of this computer; it is not kept in chats.db."""
     row = HardwareProfile(
         cpu="Apple M2 Pro", cores=12, ram_gb=32, gpu_name="Apple M2 Pro graphics", vram_gb=None,
         gpu_driver_ok=True, free_disk_gb=500, os="macOS 15.2", usable_ram_bytes=32 * GIB,
-        card_free_bytes=21 * GIB, card_integrated=True, unified_memory=True,
+        card_free_bytes=21 * GIB, card_integrated=True,
     )  # fmt: skip
+    monkeypatch.setattr(hardware, "current", MacOSPlatform)
     m = hardware.machine(row)
     assert m.card_free_bytes == 21 * GIB and m.unified is True
+    monkeypatch.setattr(hardware, "current", WindowsPlatform)
+    m = hardware.machine(row)
+    assert m.card_free_bytes == 0 and m.unified is False

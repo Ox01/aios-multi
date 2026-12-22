@@ -46,7 +46,7 @@ OS_SPECIFIC = re.compile(
 def test_only_windows_ships() -> None:
     assert WindowsPlatform.shipped is True
     assert GenericPlatform.shipped is False
-    assert MacOSPlatform.shipped is False  # being ported (ADR 0022)
+    assert MacOSPlatform.shipped is False  # being ported (ADR 0100)
     # B14: Linux ships only after the security review of the Linux rules.
     assert LinuxPlatform.shipped is False
     assert platforms.require_shipped(WindowsPlatform()).id == "windows"
@@ -160,8 +160,10 @@ def test_the_key_store_child_keeps_the_real_home_only_on_macos(tmp_path: Path) -
     ) == GenericPlatform().child_env(bin_dir, temp)
 
 
-def test_no_hardware_claims_unified_memory_by_default(tmp_path: Path) -> None:
-    assert GenericPlatform().hardware(tmp_path).unified_memory is False
+def test_only_macos_says_every_graphics_device_shares_the_system_memory() -> None:
+    assert MacOSPlatform.gpu_shares_memory is True
+    for other in (WindowsPlatform, LinuxPlatform, GenericPlatform):
+        assert other.gpu_shares_memory is None  # it depends on the device
 
 
 def test_os_specific_code_lives_only_in_the_platform_layer() -> None:
@@ -215,7 +217,7 @@ def test_macos_hardware_from_sysctl(tmp_path: Path) -> None:
         32 * GIB,
         12,
     )
-    assert hw.unified_memory is True and hw.vram_gb is None
+    assert hw.vram_gb is None  # no separate card: MacOSPlatform.gpu_shares_memory
     assert hw.gpu_name == "Apple M2 Pro graphics" and hw.gpu_driver_ok is True
     assert hw.memory_bandwidth_gbs == hw.gpu_bandwidth_gbs == 200.0
     assert hw.os == "macOS 15.2"
@@ -227,7 +229,7 @@ def test_macos_hardware_of_an_unknown_chip(tmp_path: Path) -> None:
     hw = hardware(
         tmp_path, {"machdep.cpu.brand_string": "Apple M9"}.get, {"hw.memsize": 8 * GIB}.get
     )
-    assert hw.memory_bandwidth_gbs is None and hw.ram_gb == 8 and hw.unified_memory is True
+    assert hw.memory_bandwidth_gbs is None and hw.ram_gb == 8
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="reads this Mac")

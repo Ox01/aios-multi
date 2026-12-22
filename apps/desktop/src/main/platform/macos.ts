@@ -8,13 +8,13 @@ import type { DesktopPlatform } from "./types.js";
 const dataDir = () => path.join(os.homedir(), "Library", "Application Support", "AIOS");
 
 /**
- * macOS on Apple silicon: being ported, not shipped yet (ADR 0022). The backend runs in its own
+ * macOS on Apple silicon: being ported, not shipped yet (ADR 0100). The backend runs in its own
  * process group, like on every POSIX system (posix.ts).
  */
 export const macos: DesktopPlatform = {
   id: "macos",
   shipped: false,
-  // No signed update feed until macOS builds are signed and notarised (ADR 0022, D2): no update
+  // No signed update feed until macOS builds are signed and notarised (ADR 0100, D2): no update
   // check runs and the feed is never contacted.
   updates: false,
   keyStoreUnavailable:

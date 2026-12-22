@@ -190,7 +190,7 @@ def main() -> None:
         sys.stderr.write(f"backend: handshake rejected: {exc}\n")
         sys.exit(EXIT_BAD_HANDSHAKE)
     # Before anything is written: only on an OS AIOS ships for, or a test build of a port
-    # (ADR 0022); then files the backend creates are private where the OS needs telling.
+    # (ADR 0100); then files the backend creates are private where the OS needs telling.
     platforms.require_shipped(test_build=is_test_build()).secure_process()
     try:
         keystore.ensure_available()

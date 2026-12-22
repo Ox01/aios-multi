@@ -3,7 +3,7 @@
 AIOS ships for **Windows 10 and 11**. The **Linux port** (Ubuntu Desktop 24.04 and 26.04 LTS,
 x86_64, one `.deb`; AIOS for Linux Requirements v1.0 and [ADR 0019](adr/0019-linux-port.md)) is
 written in every layer and waits for its security review (B14). **macOS** (Apple silicon) is being
-ported from the same repository ([ADR 0022](adr/0022-build-targets.md)). Everything that depends
+ported from the same repository ([ADR 0100](adr/0100-build-targets.md)). Everything that depends
 on the operating system lives in two kinds of place, and tests fail if it appears anywhere else:
 
 - **Platform layers**, one per language, for the code that runs (ADR 0013).
@@ -78,7 +78,7 @@ These need no change for a port:
 
 File paths are built with `pathlib` and `node:path`, never with hard-coded separators. The
 model fit rule (`apps/models/fit.py`) is the same everywhere, with one input the platform sets:
-on Apple silicon the graphics processor shares the system memory (`Hardware.unified_memory`), so
+on Apple silicon the graphics processor shares the system memory (`Platform.gpu_shares_memory`), so
 card and system memory are one budget there.
 
 ## Ubuntu (Linux) at a glance
@@ -105,7 +105,7 @@ macOS: [docs/development/macos.md](development/macos.md).
    system; `linux/` and `macos/` are the most recent examples):
    - `data_dir`, `operator_dir`, `make_private_dir` and `secure_process` (folder and file
      permissions), and `installed_models_dir` (default: the data folder);
-   - `hardware` (set `unified_memory` where the graphics processor shares the system memory);
+   - `hardware`, and `gpu_shares_memory` where the graphics processor shares the system memory;
    - `keyring_backend`: for example `keyring.backends.macOS.Keyring` (Linux: Secret Service);
    - `gpu_build`: the engine build for the graphics card, as in `build/targets.json`;
    - child processes: `exe_suffix`, `child_env` (minimal environment, IPC-32; `key_store=True`

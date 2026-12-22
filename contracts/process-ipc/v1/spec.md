@@ -141,7 +141,9 @@ Implemented once in `aios_common.asgi_auth.LoopbackTokenMiddleware`, before rout
   key in an environment variable; llama-server does not even read the variable it named.)*
 - **IPC-31** Start-up flags are exactly
   `-m <model.gguf> --host 127.0.0.1 --port <port> --api-key-stdin --offline --no-webui
-  --no-slots --no-ui-mcp-proxy`, plus model-sizing flags (`-c`, `-ngl`, threads). Flags that
+  --no-slots --no-ui-mcp-proxy`, plus model-sizing flags (`-c`, `-ngl`, threads, the cache type
+  `-ctk`/`-ctv`, `-fa`, one slot `-np 1`, the saved-prompt cache size `--cache-ram` and the
+  step size `-b`/`-ub`). Flags that
   open files, tools, downloads, tunnels or extra endpoints (`--tools`, `--agent`,
   `--mcp-servers-*`, `--connect`, `--path`, `--media-path`, `--slot-save-path`,
   `--models-dir`, `--props`, `--metrics`, `-hf`) MUST NOT be passed. Reasons:
@@ -335,7 +337,7 @@ new version.
 - [ ] Confirm whether the Master fixes the backend start timeout (120 s, raised from 30 s after
   the first start on a clean machine took longer) and an engine start timeout.
 
-## 16 Platforms (ADR 0022)
+## 16 Platforms (ADR 0100)
 
 The rules above hold on every OS AIOS ships for. Where a rule names a Windows mechanism, this is
 how each OS meets it. macOS and Linux do not ship yet (`build/targets.json`); a row marked
@@ -349,7 +351,7 @@ column is the Linux port (ADR 0019), which waits for its security review.
 | IPC-14 exclusive port | `SO_EXCLUSIVEADDRUSE` | no reuse option is set (no `SO_REUSEADDR` or `SO_REUSEPORT`), so no other socket can bind the same address and port while it is in use | as macOS |
 | IPC-32 engine environment | `SystemRoot`, `PATH` = own folder + System32, private `TEMP`/`TMP` | `PATH` = own folder + `/usr/bin:/bin`; `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` = a private folder; libraries found next to the program (rpath), never through `DYLD_*` | exactly `PATH` and `LD_LIBRARY_PATH` = own folder; `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` = a private folder; libraries also found next to the program (`$ORIGIN`) |
 | IPC-40 evidence writer environment | as IPC-32 (Credential Manager needs nothing more) | as IPC-32, but `HOME` is the user's real home folder: the login keychain, which holds the writer's signing key, is found through it (`Platform.child_env(..., key_store=True)`) | as IPC-32, plus `DBUS_SESSION_BUS_ADDRESS`: the login keyring (Secret Service) is reached through the session bus |
-| IPC-50 children die with the backend | Job Object with kill-on-close | **pending** (ADR 0022, D1): children stop when the backend stops normally; after the backend is killed outright they are ended at the next start (IPC-52) | every child is started through `setpriv --pdeathsig KILL` from one long-lived thread, so the kernel kills it when the backend ends, however it ends (section 8) |
+| IPC-50 children die with the backend | Job Object with kill-on-close | **pending** (ADR 0100, D1): children stop when the backend stops normally; after the backend is killed outright they are ended at the next start (IPC-52) | every child is started through `setpriv --pdeathsig KILL` from one long-lived thread, so the kernel kills it when the backend ends, however it ends (section 8) |
 | IPC-51 the backend stops with the app | `taskkill /T` stops the backend's process tree | the backend runs in its own process group; SIGTERM, then SIGKILL after a grace period, to the whole group | the backend runs in its own process group; SIGKILL to the whole group (the children also die by IPC-50) |
 | IPC-52 orphan clean-up | an orphan's parent is gone | an orphan is re-parented to launchd (pid 1) | re-parented to init (pid 1) or to the user's systemd, a session subreaper (`Platform.is_orphan_parent`) |
 | IPC-53 handles not inherited | `close_fds` (default) | `close_fds` (default) | `close_fds` (default) |

@@ -26,7 +26,7 @@ from packaging.markers import Marker
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "build" / "out" / "sbom"
 sys.path.insert(0, str(ROOT / "build"))
-import targets  # noqa: E402  # build/targets.py, loaded by path (ADR 0022)
+import targets  # noqa: E402  # build/targets.py, loaded by path (ADR 0100)
 
 
 def python_components(target: targets.Target) -> list[dict[str, object]]:

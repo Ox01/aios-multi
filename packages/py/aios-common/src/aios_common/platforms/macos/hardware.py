@@ -99,7 +99,6 @@ def hardware(
         usable_ram_bytes=memory,
         memory_bandwidth_gbs=bandwidth,
         gpu_bandwidth_gbs=bandwidth,
-        unified_memory=True,
     )
 
 

@@ -1,7 +1,7 @@
 # PyInstaller spec for backend.exe (one-folder).
 # Alembic loads env.py and the numbered migration files from disk, so they ship as data files.
 # The model catalogue (catalogue_dev.json until the signed one exists) is read from disk too, and
-# so is the Network security script (aios_common/platforms/network-check.ps1), run with -File.
+# so is the Network security script (aios_common/platforms/windows/network-check.ps1), run with -File.
 # Prompt masking, layer B: spaCy and its multilingual names-and-places model (xx_ent_wiki_sm)
 # are collected whole: spaCy finds its components through entry points and registries, and the
 # model's weights and config are data files read at load time.
@@ -23,7 +23,7 @@ datas = (collect_data_files("db", include_py_files=True, includes=["migrations/*
          + collect_data_files("aios_backend", includes=["apps/models/*.json", "provider_prices.json",
                                                         "office/templates/*"])
          + collect_data_files("docx") + collect_data_files("pptx")
-         + collect_data_files("aios_common", includes=["platforms/*.ps1", "platforms/*.xml", "platforms/*.json"]))
+         + collect_data_files("aios_common", includes=["platforms/windows/*.ps1", "platforms/windows/*.xml", "platforms/windows/*.json"]))
 binaries = []
 for package in ("spacy", "thinc", "xx_ent_wiki_sm", "spacy_legacy", "spacy_loggers", "srsly",
                 "blis", "cymem", "preshed", "murmurhash", "catalogue", "confection", "wasabi",

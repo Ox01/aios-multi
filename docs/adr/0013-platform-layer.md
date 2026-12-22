@@ -17,7 +17,7 @@ real Python process running. Windows' venv `python.exe` starts it as a child.
 - **One platform layer per language, with the same ids:**
   - `aios_common.platforms` (Python): data folder, the required key store, hardware;
   - `apps/desktop/src/main/platform` (Electron main): how the backend starts and stops;
-  - `apps/ui/src/lib/platform.ts` (UI wording).
+  - `apps/ui/src/lib/platform/` (UI wording).
 
   Windows is the only implementation, and the only one marked `shipped`.
 - **A `generic` development fallback** keeps dev tools, CI on Ubuntu and the tests working on
@@ -26,7 +26,7 @@ real Python process running. Windows' venv `python.exe` starts it as a child.
   `WinVaultKeyring`). Otherwise `KeystoreUnavailable` is raised, so the app can never fall back
   to a plaintext store.
 - **Stopping the backend** stops its whole process tree (`taskkill /T` on Windows).
-- **Build inputs are keyed by platform:** llama.cpp builds in `build/llama/manifest.json`
+- **Build inputs are keyed by platform:** llama.cpp builds in `build/engines/llama/manifest.json`
   (`platforms.windows`), the SQLCipher pin (already keyed by `sys.platform`), and `TARGET` in
   `tools/release/sbom.py`.
 - **Guard tests in each language** fail if OS-specific code or wording appears outside its

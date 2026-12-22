@@ -108,7 +108,7 @@ class Settings:
 
 def _engine_root() -> Path:
     """Installed: resources/backend/backend.exe next to resources/llama/{cpu,vulkan}/
-    (electron-builder.yml). From source: the output of build/llama/build.py."""
+    (electron-builder.yml). From source: the output of build/engines/llama/build.py."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parents[1] / "llama"
     return REPO_ROOT / "build" / "out" / "llama"
@@ -116,7 +116,7 @@ def _engine_root() -> Path:
 
 def _voice_root() -> Path:
     """Installed: resources/whisper/{cpu,vulkan}/ next to resources/backend/. From source: the
-    output of build/whisper/build.py."""
+    output of build/engines/whisper/build.py."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parents[1] / "whisper"
     return REPO_ROOT / "build" / "out" / "whisper"

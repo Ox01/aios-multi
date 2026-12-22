@@ -1,5 +1,5 @@
 # AIOS Network security, administrator mode (version 2): the one approval, and switching it off.
-# Run elevated, once, by aios_common/platforms/windows_network_logs.py after the person approved
+# Run elevated, once, by aios_common/platforms/windows/network_logs.py after the person approved
 # the Windows prompt. It makes only the listed changes, writes down each one with what was there
 # before, and "Off" puts back only what that record says AIOS changed (R7). It clears no log.
 #

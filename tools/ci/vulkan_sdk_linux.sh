@@ -1,7 +1,7 @@
 #!/bin/bash
-# Install the Vulkan SDK pinned in build/llama/manifest.json (the same one the Windows build uses,
+# Install the Vulkan SDK pinned in build/engines/llama/manifest.json (the same one the Windows build uses,
 # R11) for a Linux engine build, and export VULKAN_SDK and PATH to the following CI steps.
-#   tools/ci/vulkan_sdk_linux.sh build/llama/manifest.json
+#   tools/ci/vulkan_sdk_linux.sh build/engines/llama/manifest.json
 set -euo pipefail
 version=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["vulkan_sdk"])' "$1")
 dest="${RUNNER_TEMP:-/tmp}/vulkansdk"

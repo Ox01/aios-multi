@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLATFORM_TEXT, platform, platformText } from "./platform";
+import { PLATFORM_TEXT, platform, platformText } from ".";
 
 describe("platform wording", () => {
   it("has wording for Windows and Linux, chosen by the platform id from the bridge (B9)", () => {

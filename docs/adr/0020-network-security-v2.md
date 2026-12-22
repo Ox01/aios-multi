@@ -13,7 +13,7 @@ F11 waits for the skills sandbox.
 
 **Decision.**
 - **One approval, a few listed changes (R2, D2).** "Switch on" runs
-  `aios_common/platforms/network-admin.ps1` once, elevated through Windows' own prompt
+  `aios_common/platforms/windows/network-admin.ps1` once, elevated through Windows' own prompt
   (`ShellExecuteEx` "runas"; declining changes nothing). It makes only these changes, writing each
   one down with what was there before, in the registry under
   `HKLM\SOFTWARE\AIOS\NetworkSecurity` (value `Changes`):

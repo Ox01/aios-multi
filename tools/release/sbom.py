@@ -7,7 +7,7 @@ Covers what ships in the installer (Windows) or the .deb (Linux, P10):
   marker matches the target)
 * Node production packages of the Electron app and UI (from pnpm-lock.yaml)
 * bundled binaries: Electron, SQLCipher (build/sqlcipher/pin.json), and llama.cpp and
-  whisper.cpp built from the sources pinned in build/llama/ and build/whisper/manifest.json
+  whisper.cpp built from the sources pinned in build/engines/llama/ and build/engines/whisper/manifest.json
 """
 
 import argparse
@@ -129,7 +129,7 @@ def binary_components() -> list[dict[str, object]]:
             "purl": f"pkg:github/sqlcipher/sqlcipher@v{cipher}",
         }
     )
-    llama = json.loads((ROOT / "build/llama/manifest.json").read_text("utf-8"))
+    llama = json.loads((ROOT / "build/engines/llama/manifest.json").read_text("utf-8"))
     rel = str(llama.get("llama_cpp_release", ""))
     if re.fullmatch(r"b\d+", rel):
         comps.append(
@@ -137,11 +137,11 @@ def binary_components() -> list[dict[str, object]]:
                 "type": "application",
                 "name": "llama.cpp",
                 "version": rel,
-                "description": "llama-server built from source with the patches in build/llama/patches/",
+                "description": "llama-server built from source with the patches in build/engines/llama/patches/",
                 "purl": f"pkg:github/ggml-org/llama.cpp@{rel}",
             }
         )
-    whisper = json.loads((ROOT / "build/whisper/manifest.json").read_text("utf-8"))
+    whisper = json.loads((ROOT / "build/engines/whisper/manifest.json").read_text("utf-8"))
     wrel = str(whisper.get("whisper_cpp_release", ""))
     if re.fullmatch(r"v\d+\.\d+\.\d+", wrel):
         comps.append(
@@ -149,7 +149,7 @@ def binary_components() -> list[dict[str, object]]:
                 "type": "application",
                 "name": "whisper.cpp",
                 "version": wrel,
-                "description": "whisper-server built from source with the patches in build/whisper/patches/",
+                "description": "whisper-server built from source with the patches in build/engines/whisper/patches/",
                 "licenses": [{"license": {"id": "MIT"}}],
                 "purl": f"pkg:github/ggml-org/whisper.cpp@{wrel}",
             }

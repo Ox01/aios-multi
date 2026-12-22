@@ -36,7 +36,7 @@ the UI uses its simulated backend (`apps/ui/src/bridge/sim/`). The evidence writ
 `apps/verifier-cli` checks an export. Models download from Hugging Face (the mirror is not set up
 yet) and chat answers come from the local model through the gateway once one is installed. Without a
 network, a model can come in an offline package: a `models` folder next to `AIOS Setup.exe` is copied by
-the installer and checked like an import on first start ([build/installer/README.md](build/installer/README.md)).
+the installer and checked like an import on first start ([build/platforms/windows/installer/README.md](build/platforms/windows/installer/README.md)).
 `pnpm test:e2e` runs the whole chain against a real backend. The
 app shell (sidebar, project header) lives in `apps/ui/src/app/`.
 

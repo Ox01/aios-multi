@@ -76,23 +76,23 @@ class WindowsPlatform(Platform):
         }
 
     def kill_on_close_job(self) -> ChildJob:
-        from aios_common.platforms.windows_job import KillOnCloseJob
+        from aios_common.platforms.windows.job import KillOnCloseJob
 
         return KillOnCloseJob()
 
     def network_reader(self, own_pids: Iterable[int] = ()) -> "NetworkReader":
-        from aios_common.platforms.windows_network import WindowsNetworkReader
+        from aios_common.platforms.windows.network import WindowsNetworkReader
 
         return WindowsNetworkReader(own_pids)
 
     def installed_models_dir(self, program: Path) -> Path:
         """``<install folder>/models``, next to the program on the drive the user chose in the
         installer (the backend is ``<install folder>/resources/backend/backend.exe``). The
-        installer keeps this folder on update (build/installer/installer.nsh)."""
+        installer keeps this folder on update (build/platforms/windows/installer/installer.nsh)."""
         return program.resolve().parents[2] / "models"
 
     def network_logs(self) -> "NetworkLogs":
-        from aios_common.platforms.windows_network_logs import WindowsNetworkLogs
+        from aios_common.platforms.windows.network_logs import WindowsNetworkLogs
 
         return WindowsNetworkLogs()
 

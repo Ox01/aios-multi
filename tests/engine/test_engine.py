@@ -1,5 +1,5 @@
 """D-03: prove the patched llama-server takes its key from stdin (M-19, SR-08)
-and runs with the hardened flag set from build/llama/README.md.
+and runs with the hardened flag set from build/engines/llama/README.md.
 
 Skipped unless two environment variables are set (CI engine jobs set them):
 
@@ -7,7 +7,7 @@ Skipped unless two environment variables are set (CI engine jobs set them):
     AIOS_TEST_MODEL    path to a small GGUF model (CI: SmolLM2-135M-Instruct Q4_K_M)
 
 The launcher below is the reference for the process manager (D-05): same
-flags, same minimal environment, key over stdin. See build/llama/README.md.
+flags, same minimal environment, key over stdin. See build/engines/llama/README.md.
 """
 
 from __future__ import annotations

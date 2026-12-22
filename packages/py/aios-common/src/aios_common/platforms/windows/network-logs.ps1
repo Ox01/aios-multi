@@ -1,5 +1,5 @@
 # AIOS Network security (version 2): what Windows' own logs say since the last read, read as a
-# standard user. Run by aios_common/platforms/windows_network_logs.py; where to start comes in on
+# standard user. Run by aios_common/platforms/windows/network_logs.py; where to start comes in on
 # stdin as JSON ({"sign_ins": "<record id>", "sign_ins_at": "<its time>", "activity_log": ...,
 # "activity_log_at": ..., "max": n, "folders":
 # {"documents": "C:\\Users\\...\\Documents", ...}}), the answer goes out on stdout as JSON. It

@@ -13,7 +13,7 @@ unchanged. Tests fail if OS-specific code appears outside these layers.
 | --- | --- | --- | --- |
 | Python (backend) | `packages/py/aios-common/src/aios_common/platforms/` | `windows.py`, `linux.py` | Data folder (and making it private), the key store the app must use, reading the hardware, the installed models folder, how children are started and tied to the backend (program suffix, minimal environment, kill-on-close job or parent-death signal, orphan detection) |
 | Electron main | `apps/desktop/src/main/platform/` | `windows.ts`, `linux.ts` | How the backend starts (program, environment, process group), stopping its process tree, whether the app checks for updates, the key store message |
-| UI wording | `apps/ui/src/lib/platform.ts` | the `windows` and `linux` entries | Every OS word the screens show: key store name, folders, disk encryption, installer, how to update. Chosen from the platform id the bridge passes (`window.aios.platform`) |
+| UI wording | `apps/ui/src/lib/platform/` | the `windows` and `linux` entries | Every OS word the screens show: key store name, folders, disk encryption, installer, how to update. Chosen from the platform id the bridge passes (`window.aios.platform`) |
 
 All three use the same platform ids: `windows`, `linux`; `macos` later.
 
@@ -85,12 +85,12 @@ File paths are built with `pathlib` and `node:path`, never with hard-coded separ
    - `updates` (whether the app checks its update feed) and the key store message.
 
    Register it in `BY_NODE_PLATFORM`.
-3. **UI:** add an entry to `PLATFORM_TEXT` in `apps/ui/src/lib/platform.ts`. It is chosen at start-up from the id Electron main passes (`window.aios.platform`).
+3. **UI:** add an entry to `PLATFORM_TEXT` in `apps/ui/src/lib/platform/`. It is chosen at start-up from the id Electron main passes (`window.aios.platform`).
 4. **Build:**
-   - `build/llama/build.py` and `build/whisper/build.py`: the OS's compiler flags (both engines are built from the pinned source and patches on every OS).
+   - `build/engines/llama/build.py` and `build/engines/whisper/build.py`: the OS's compiler flags (both engines are built from the pinned source and patches on every OS).
    - `build/sqlcipher/pin.json`: the SQLCipher build for that OS, with `ships: true`.
    - `tools/release/sbom.py`: its target (`--target`, default the OS it runs on).
-   - `build/pyinstaller/backend.spec`: the binary name.
+   - `build/backend/backend.spec`: the binary name.
    - `apps/desktop/electron-builder.yml`: a section for the OS, with its own `extraResources`.
    - Root `package.json`: a `package:<os>` script.
    - Signing and notarisation for that OS.

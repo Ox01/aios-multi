@@ -83,9 +83,9 @@ Small PRs. Each goes through the normal review; files under `.github/`, `build/`
 | --- | --- | --- |
 | 3.1 | Replace the placeholders: `maintainer: "PLACEHOLDER - legal entity name <placeholder@example.invalid>"` and `vendor: "PLACEHOLDER - legal entity name"` (decision 1.2). The Linux release job refuses to build while they are placeholders. Windows' `publisherName` placeholder in the same file is A-01's | `apps/desktop/electron-builder.yml`, `linux:` section |
 | 3.2 | Say where the key and the package are: the URL and the full key fingerprint, in place of "published on the AIOS website" | `docs/pilot-guide/linux.md`, section 2 |
-| 3.3 | The update text names "the AIOS download page": add its address, or keep the wording if design prefers | `apps/ui/src/lib/platform.ts`, `LINUX.manualUpdate` |
-| 3.4 | Design review of the Ubuntu wording (marked "Final wording with design"). On Ubuntu, Network security reads connections and listening ports only; the firewall and shared folders show as "AIOS for Ubuntu does not read this yet" | `apps/ui/src/lib/platform.ts`, `LINUX` |
-| 3.5 | Optional: the backend bundles the Windows-only `network-check.ps1` on Linux too. It is harmless and never run | `build/pyinstaller/backend.spec` |
+| 3.3 | The update text names "the AIOS download page": add its address, or keep the wording if design prefers | `apps/ui/src/lib/platform/index.ts`, `LINUX.manualUpdate` |
+| 3.4 | Design review of the Ubuntu wording (marked "Final wording with design"). On Ubuntu, Network security reads connections and listening ports only; the firewall and shared folders show as "AIOS for Ubuntu does not read this yet" | `apps/ui/src/lib/platform/index.ts`, `LINUX` |
+| 3.5 | Optional: the backend bundles the Windows-only `network-check.ps1` on Linux too. It is harmless and never run | `build/backend/backend.spec` |
 
 ## 4. Security review (B13)
 
@@ -152,7 +152,7 @@ One PR, after the review approves. It touches:
 
 | File | Change |
 | --- | --- |
-| `packages/py/aios-common/src/aios_common/platforms/linux.py` | `shipped = True` |
+| `packages/py/aios-common/src/aios_common/platforms/linux/__init__.py` | `shipped = True` |
 | `apps/desktop/src/main/platform/linux.ts` | `shipped: true` |
 | `apps/desktop/src/main/platform/index.ts` | `UNSUPPORTED_MESSAGE` names Ubuntu 24.04 and 26.04 as well as Windows 10 and 11 |
 | `packages/py/aios-common/tests/test_platforms.py` | Linux is now a shipped platform (the "only Windows ships" assertions) |

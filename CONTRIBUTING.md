@@ -39,7 +39,7 @@ with the [README](README.md). The rules below apply to every change.
 - **New dependency:** update the lock file in the same pull request (`uv lock`, `pnpm install`);
   CI installs with `--frozen`.
 - **OS-specific code** only in the platform layer (`aios_common/platforms/`,
-  `apps/desktop/src/main/platform/`, `apps/ui/src/lib/platform.ts`); see
+  `apps/desktop/src/main/platform/`, `apps/ui/src/lib/platform/`); see
   [docs/platforms.md](docs/platforms.md).
 - **Contracts** under `contracts/` only gain optional fields. A change of meaning needs a new version
   and an ADR in `docs/adr/`.

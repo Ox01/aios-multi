@@ -72,5 +72,5 @@ TypeScript (eslint, `packages/ts/config`):
 - Windows and Linux (Ubuntu, not shipped until its security review), behind a platform layer
   (docs/platforms.md): never check the OS or name Windows or Linux paths, programs or wording
   outside `aios_common/platforms/`, `apps/desktop/src/main/platform/` and
-  `apps/ui/src/lib/platform.ts`. Guard tests enforce it.
+  `apps/ui/src/lib/platform/`. Guard tests enforce it.
 - Security-relevant paths (see `.github/CODEOWNERS`) need the technical reviewer.

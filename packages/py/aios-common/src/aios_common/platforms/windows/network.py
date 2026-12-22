@@ -70,9 +70,9 @@ _GENERIC_READ = 0x80000000
 _WRITE = 0x2 | 0x4 | 0x10000 | 0x40000 | 0x80000  # write, append, delete, change permissions
 _READ = 0x1
 
-# The script Windows PowerShell runs, shipped next to this module (build/pyinstaller/backend.spec).
+# The script Windows PowerShell runs, shipped next to this module (build/backend/backend.spec).
 # A file run with -File, not a command: security tools often flag encoded commands. Once the app
-# is signed, the script is signed with it (build/signing/sign.ps1) and -ExecutionPolicy Bypass goes.
+# is signed, the script is signed with it (build/platforms/windows/signing/sign.ps1) and -ExecutionPolicy Bypass goes.
 SCRIPT_PATH = Path(__file__).with_name("network-check.ps1")
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILDER = ROOT / "apps" / "desktop" / "electron-builder.yml"
-LINUX = ROOT / "build" / "installer" / "linux"
+LINUX = ROOT / "build" / "platforms" / "linux"
 
 
 def _section(name: str) -> str:
@@ -26,7 +26,6 @@ def test_r9_the_sandbox_is_never_switched_off() -> None:
     sources = [
         BUILDER,
         *LINUX.iterdir(),
-        ROOT / "build" / "installer" / "aios-verify",
         *(ROOT / "apps" / "desktop" / "src").rglob("*.ts"),
         *(ROOT / "apps" / "desktop" / "src").rglob("*.cts"),
     ]
@@ -41,8 +40,8 @@ def test_r9_the_sandbox_is_never_switched_off() -> None:
 def test_p1_one_package_named_aios_with_its_own_scripts() -> None:
     deb = _section("deb")
     assert "packageName: aios" in deb
-    assert "afterInstall: ../../build/installer/linux/after-install.sh" in deb
-    assert "afterRemove: ../../build/installer/linux/after-remove.sh" in deb
+    assert "afterInstall: ../../build/platforms/linux/after-install.sh" in deb
+    assert "afterRemove: ../../build/platforms/linux/after-remove.sh" in deb
     linux = _section("linux")
     assert "executableName: aios" in linux
     assert "target: deb" in linux
@@ -104,10 +103,10 @@ def _is_executable(path: Path) -> bool:
 
 
 def test_p9_the_verifier_runs_on_the_apps_own_runtime() -> None:
-    script = (ROOT / "build" / "installer" / "aios-verify").read_text("utf-8")
+    script = (LINUX / "aios-verify").read_text("utf-8")
     assert script.startswith("#!/bin/sh")
     assert "ELECTRON_RUN_AS_NODE=1" in script
     assert '"$HERE/../../aios" "$HERE/dist/cli.js"' in script
-    assert _is_executable(ROOT / "build" / "installer" / "aios-verify")
+    assert _is_executable(LINUX / "aios-verify")
     assert "to: verifier/aios-verify" in _section("linux")
     assert "to: verifier/aios-verify.cmd" in _section("win")

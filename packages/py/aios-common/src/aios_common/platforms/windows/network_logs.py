@@ -9,7 +9,7 @@
   3 and 22, and 11 and 26 for files in the watched folders) through ``network-logs.ps1``, from the
   record after the last one read. The script gets the watched folders from the record and answers
   with the folder a file was in, never the file's name.
-* Known attack patterns (F10): the community rules in ``windows-known-patterns.json`` (made at
+* Known attack patterns (F10): the community rules in ``known-patterns.json`` (made at
   build time by ``tools/sigma/gen_known_patterns.py``), compared with Sysmon's fields.
 
 Nothing is logged here: addresses and program names are Restricted data (R4).
@@ -49,12 +49,12 @@ from aios_common.platforms.network_logs import (
     Source,
     SourceState,
 )
-from aios_common.platforms.windows_network import run_powershell
+from aios_common.platforms.windows.network import run_powershell
 
 HERE = Path(__file__).parent
 ADMIN_SCRIPT = HERE / "network-admin.ps1"
 LOGS_SCRIPT = HERE / "network-logs.ps1"
-PATTERNS = HERE / "windows-known-patterns.json"
+PATTERNS = HERE / "known-patterns.json"
 # A watched folder as the record keeps it: a full local path, nothing a pattern could widen.
 FOLDER_PATH = re.compile(r'^[A-Za-z]:\\[^\x00-\x1f<>"|?*%]{1,240}$')
 # The approval and the changes: enabling Sysmon can take minutes on a slow disk.

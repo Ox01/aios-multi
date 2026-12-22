@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(import.meta.dirname, "../src");
 // Sample data of the browser simulation describes a sample Windows machine; that is fine.
-const ALLOWED = [path.join(SRC, "lib", "platform.ts"), path.join(SRC, "bridge", "sim")];
-// Windows and Linux words (R12): they belong in lib/platform.ts.
+const ALLOWED = [path.join(SRC, "lib", "platform"), path.join(SRC, "bridge", "sim")];
+// Windows and Linux words (R12): they belong in lib/platform/.
 const OS_WORDING =
   /Credential Manager|LOCALAPPDATA|BitLocker|Setup\.exe|["`]Windows|Windows (user|account|sign-in|settings|build)\b|login keyring|\.local\/share|LUKS|\.deb\b|["`]Ubuntu|Ubuntu (2\d\.04|user|account|login|Settings)\b|Task Manager|Digital Signatures|Open file location|System Monitor|App Center/;
 
@@ -19,7 +19,7 @@ function files(dir: string): string[] {
 
 /** Runs outside src/: the renderer may not import Node modules (eslint), this test must. */
 describe("platform wording", () => {
-  it("keeps OS wording in src/lib/platform.ts", () => {
+  it("keeps OS wording in src/lib/platform/", () => {
     const offenders = files(SRC)
       .filter((f) => !ALLOWED.some((a) => f.startsWith(a)))
       .flatMap((f) =>

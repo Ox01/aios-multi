@@ -1,5 +1,5 @@
 # AIOS Network security: what only Windows can say, read without administrator rights.
-# Run by aios_common/platforms/windows_network.py (run_powershell); program paths come in
+# Run by aios_common/platforms/windows/network.py (run_powershell); program paths come in
 # on stdin as JSON, the answer goes out on stdout as JSON. It reads; it changes nothing.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'

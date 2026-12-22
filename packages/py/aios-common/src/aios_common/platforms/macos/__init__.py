@@ -1,8 +1,8 @@
 """macOS on Apple silicon: being ported, not shipped yet (ADR 0022).
 
-Data in ~/Library/Application Support/AIOS, keys in the login Keychain, hardware from sysctl
-(``hardware``), the GPU build is Metal. Child processes start as on every POSIX system
-(``posix``). Nothing kills them yet when the backend is killed outright: the base job does
+Data in ~/Library/Application Support/AIOS, private to the user (mode 0700, umask 077), keys in
+the login Keychain, hardware from sysctl (``hardware``), the GPU build is Metal. Child processes
+start as on every POSIX system (``posix``). Nothing kills them yet when the backend is killed outright: the base job does
 nothing, and orphans are ended at the next start (IPC-52; IPC-50 on POSIX is ADR 0022, D1).
 """
 
@@ -31,6 +31,15 @@ class MacOSPlatform(PosixPlatform):
 
     def hardware(self, disk: Path) -> Hardware:
         return hardware(disk)
+
+    def secure_process(self) -> None:
+        # Every file and folder the backend creates is private to the user, as on Linux (R4).
+        os.umask(0o077)
+
+    def make_private_dir(self, path: Path) -> None:
+        # ~/Library is private already; the data folder does not rely on it (R4).
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(path, 0o700)  # also when an older run or another tool created it wider
 
     def child_env(
         self, bin_dir: Path, temp_dir: Path, *, key_store: bool = False

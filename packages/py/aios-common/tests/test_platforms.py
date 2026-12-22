@@ -26,6 +26,8 @@ from aios_common.platforms import (
 from aios_common.platforms.windows import GIB, ram_gb
 
 ON_LINUX = pytest.mark.skipif(sys.platform != "linux", reason="runs Linux programs")
+# File modes and the umask as POSIX systems (macOS, Linux) have them; Windows ignores them.
+ON_POSIX = pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
 
 ROOT = Path(__file__).resolve().parents[4]
 PLATFORM_DIR = ROOT / "packages/py/aios-common/src/aios_common/platforms"
@@ -498,6 +500,29 @@ def test_r4_linux_backend_files_are_private_to_the_user() -> None:
     before = os.umask(0o022)
     try:
         LinuxPlatform().secure_process()
+        assert os.umask(0o022) == 0o077
+    finally:
+        os.umask(before)
+
+
+@ON_POSIX
+def test_r4_macos_data_folder_is_private_from_the_start(tmp_path: Path) -> None:
+    """As on Linux (review of the Linux port): the data folder is private from the moment it is
+    made, and made private again when an earlier run or another tool left it wider. ~/Library is
+    private already; this does not rely on it."""
+    data = tmp_path / "AIOS"
+    MacOSPlatform().make_private_dir(data)
+    assert data.stat().st_mode & 0o777 == 0o700
+    data.chmod(0o755)
+    MacOSPlatform().make_private_dir(data)
+    assert data.stat().st_mode & 0o777 == 0o700
+
+
+@ON_POSIX
+def test_r4_macos_backend_files_are_private_to_the_user() -> None:
+    before = os.umask(0o022)
+    try:
+        MacOSPlatform().secure_process()
         assert os.umask(0o022) == 0o077
     finally:
         os.umask(before)

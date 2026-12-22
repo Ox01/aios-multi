@@ -69,7 +69,8 @@ The same three commands as on the other systems, each in its own terminal: `pnpm
 (the desktop window on its own backend).
 
 The backend uses the macOS platform layer (`aios_common/platforms/macos/`): data in
-`~/Library/Application Support/AIOS`, keys in the login Keychain, hardware read with sysctl, and
+`~/Library/Application Support/AIOS` (private to you: mode 0700, and the backend creates its files
+with umask 077), keys in the login Keychain, hardware read with sysctl, and
 Metal as the GPU build. Electron main and the UI have their macOS layers too: the backend runs in
 its own process group, Electron keeps its own files in `.../AIOS/electron`, the app has a Mac
 menu (with Edit, so copy and paste work), the microphone goes through the macOS permission
@@ -120,7 +121,10 @@ new program to macOS, so the prompts come back after each update.
 The fix is Developer ID signing (D2): items are then created for every AIOS program signed by
 the same team, and no prompt appears, also after updates. Until then the prompts are expected.
 To start again from nothing, delete `~/Library/Application Support/AIOS` and the `AIOS` items in
-Keychain Access.
+Keychain Access. Electron's own folder is inside the data folder (`electron/`), so nothing else
+of AIOS's is left. macOS itself may keep small files named after `com.tryaios.aios` in
+`~/Library/Preferences` and `~/Library/Saved Application State` (window positions); they hold no
+AIOS data.
 
 ## What is not there yet
 

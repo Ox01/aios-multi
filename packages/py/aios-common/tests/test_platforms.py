@@ -1,6 +1,7 @@
 """The platform layer: Windows ships, Linux waits for its security review (B14), other OSes run
 dev tools only, and no OS checks leak out."""
 
+import importlib
 import os
 import re
 import subprocess
@@ -16,6 +17,7 @@ from aios_common import keystore, paths, platforms
 from aios_common.platforms import (
     GenericPlatform,
     LinuxPlatform,
+    PosixPlatform,
     UnsupportedPlatform,
     WindowsPlatform,
     linux,
@@ -23,6 +25,8 @@ from aios_common.platforms import (
 from aios_common.platforms.windows import GIB, ram_gb
 
 ON_LINUX = pytest.mark.skipif(sys.platform != "linux", reason="runs Linux programs")
+# File modes and the umask as POSIX systems (macOS, Linux) have them; Windows ignores them.
+ON_POSIX = pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
 
 ROOT = Path(__file__).resolve().parents[4]
 PLATFORM_DIR = ROOT / "packages/py/aios-common/src/aios_common/platforms"
@@ -34,6 +38,7 @@ SOURCES = [
 ]
 OS_SPECIFIC = re.compile(
     r"\bwinreg\b|\bwindll\b|getwindowsversion|sys\.platform|os\.name\b|LOCALAPPDATA|XDG_"
+    r"|\bdarwin\b|Library/Application Support|/etc/aios|\bsysctl|\bMTL(\d|\b)"
 )
 
 
@@ -105,11 +110,34 @@ def test_memory_is_what_is_installed_not_what_windows_can_use(
 
 @pytest.mark.skipif(sys.platform != "win32", reason="reads this Windows machine")
 def test_installed_memory_is_at_least_the_usable_memory() -> None:
-    from aios_common.platforms import windows
+    # The module, not the hardware() function the package also exports under that name.
+    hardware = importlib.import_module("aios_common.platforms.windows.hardware")
 
-    usable = windows._usable_bytes()
+    usable = hardware._usable_bytes()
     assert usable > 0
-    assert windows.ram_gb(windows._installed_kib(), usable) >= usable // GIB
+    assert hardware.ram_gb(hardware._installed_kib(), usable) >= usable // GIB
+
+
+def test_installed_windows_app_keeps_models_in_its_install_folder(tmp_path: Path) -> None:
+    exe = tmp_path / "AIOS" / "resources" / "backend" / "backend.exe"
+    assert WindowsPlatform().installed_models_dir(exe) == tmp_path / "AIOS" / "models"
+
+
+def test_elsewhere_models_live_in_the_data_folder(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # An app bundle (macOS) or a system install folder cannot be written to.
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    exe = Path("/Applications/AIOS.app/Contents/Resources/backend/backend")
+    assert GenericPlatform().installed_models_dir(exe) == tmp_path / "AIOS" / "models"
+
+
+def test_posix_children_get_a_private_minimal_environment(tmp_path: Path) -> None:
+    env = PosixPlatform.child_env(GenericPlatform(), tmp_path / "bin", tmp_path / "tmp")
+    assert env["PATH"].startswith(f"{tmp_path / 'bin'}:")  # its own folder first
+    assert {env["HOME"], env["TMPDIR"], env["XDG_CONFIG_HOME"]} == {str(tmp_path / "tmp")}
+    assert not any(k.startswith(("LD_", "DYLD_")) for k in env)  # libraries come from rpath
+    assert GenericPlatform.orphan_parent_pid == 1
 
 
 def test_os_specific_code_lives_only_in_the_platform_layer() -> None:

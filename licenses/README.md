@@ -43,4 +43,4 @@ The installer and the model download UI need to show the licence.
 | `third-party/whisper.cpp-LICENSE.txt` | `ggml-org/whisper.cpp` @ `d1be6fde11ac6e0407606b4e42fe72d34add8037` (release v1.9.5, `build/engines/whisper/manifest.json`) | MIT | installer: `resources/whisper/` (CPU + Vulkan whisper-server, ADR 0016) |
 
 The whole `licenses/` folder is copied into the installer and the Linux `.deb` as
-`resources/licenses/` (`apps/desktop/electron-builder.yml`; on Ubuntu `/opt/AIOS/resources/licenses/`). The llama.cpp zips also carry `LICENSE-LLVM-OpenMP`, which ships next to the binaries.
+`resources/licenses/` (`apps/desktop/electron-builder.config.mjs`; on Ubuntu `/opt/AIOS/resources/licenses/`). The llama.cpp zips also carry `LICENSE-LLVM-OpenMP`, which ships next to the binaries.

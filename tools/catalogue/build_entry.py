@@ -44,7 +44,7 @@ CHUNK = 8 * 1024 * 1024
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CATALOGUE = REPO_ROOT / "catalogue" / "catalogue.draft.json"
 DEFAULT_MANIFEST_DIR = REPO_ROOT / "catalogue" / "manifests"
-LLAMA_MANIFEST = REPO_ROOT / "build" / "engines" / "llama" / "manifest.json"
+LLAMA_MANIFEST = REPO_ROOT / "build" / "llama" / "manifest.json"
 
 
 class BuildError(RuntimeError):

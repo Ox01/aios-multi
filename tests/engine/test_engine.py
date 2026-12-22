@@ -23,6 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import psutil
 import pytest
 
 SERVER = os.environ.get("AIOS_LLAMA_SERVER")
@@ -223,9 +224,11 @@ def test_key_not_in_command_line_or_environment(engine):
         assert engine.key not in cmd
         # The environment is the minimal_env() dict built above; nothing else is inherited.
         assert engine.key not in "".join(minimal_env(engine.workdir).values())
-    else:
-        for name in ("cmdline", "environ"):
-            assert engine.key.encode() not in Path(f"/proc/{engine.proc.pid}/{name}").read_bytes()
+    else:  # Linux and macOS: what the OS reports for the running engine
+        proc = psutil.Process(engine.proc.pid)
+        assert proc.cmdline(), "could not read the engine command line"
+        assert engine.key not in " ".join(proc.cmdline())
+        assert engine.key not in "\0".join(f"{k}={v}" for k, v in proc.environ().items())
 
 
 def test_key_not_on_disk(engine):

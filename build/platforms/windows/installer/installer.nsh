@@ -6,7 +6,7 @@
 ; data folder can be restored later with the recovery key.
 ;
 ; Models are downloaded into <install folder>\models, on the drive the user chose in the installer
-; (electron-builder.yml: allowToChangeInstallationDirectory). They count as the user's data: kept
+; (build/platforms/windows/electron-builder.mjs: allowToChangeInstallationDirectory). They count as the user's data: kept
 ; on update and on uninstall unless the user chooses to remove their data.
 
 ; Offline package (MVP 10.1): a ZIP or USB folder with Setup.exe and a models folder. The model

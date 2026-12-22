@@ -21,7 +21,7 @@ Two outcomes are recorded separately: a valid signature, and SmartScreen reputat
 | Date and where the confirmation is filed | _TBD_ |
 
 The publisher name on the signature is the legal entity, whatever the brand name is (the brand is "AIOS").
-When confirmed, put the exact name in `apps/desktop/electron-builder.yml` → `win.signtoolOptions.publisherName`.
+When confirmed, put the exact name in `build/platforms/windows/electron-builder.mjs` → `win.signtoolOptions.publisherName`.
 electron-updater refuses an update whose signer differs from that name.
 
 ## 2. Signing method and account

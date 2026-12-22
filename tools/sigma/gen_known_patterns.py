@@ -1,12 +1,12 @@
 """Turn the reviewed SigmaHQ rules into Network security's fixed checks (F10, B7, R10; ADR 0021).
 
-    uv run python tools/sigma/gen_known_patterns.py          # write known-patterns.json
+    uv run python tools/sigma/gen_known_patterns.py          # write platforms/windows/known-patterns.json
     uv run python tools/sigma/gen_known_patterns.py --check  # fail if it is not current (CI)
 
 The rules in ``tools/sigma/rules/`` are copied unchanged from SigmaHQ/sigma at ``REVISION``
 (Detection Rule License 1.1, ``licenses/third-party/SigmaHQ-DRL-1.1.txt``). pySigma (LGPL-2.1)
 reads each one and parses its condition here, at build time; it is not shipped. What ships is
-``known-patterns.json`` (in the platform layer: the rules name Windows paths): for each rule its title, author, link and a tree of plain comparisons
+``platforms/windows/known-patterns.json`` (in the platform layer: the rules name Windows paths): for each rule its title, author, link and a tree of plain comparisons
 (equals, starts with, ends with, contains, a number, an address range, missing), which the backend
 compares with Sysmon's events (``aios_common/platforms/known_patterns.py``). A rule cannot run code, and
 nothing is fetched while AIOS runs.

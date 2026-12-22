@@ -19,11 +19,19 @@ release with one patch, in two variants:
   them with the artefacts. Note: the release job signs the binaries after building, so these
   digests are of the unsigned files; recompute after signing before committing them for a
   release.
-- **Build:** `pnpm build:llama` (= `uv run python build/engines/llama/build.py [cpu] [vulkan]`) into
-  `build/out/llama/<variant>/`, which `electron-builder.yml` and the signing step use. On
+- **Build:** `pnpm build:llama` (= `uv run python build/engines/build.py llama [cpu] [vulkan]`) into
+  `build/out/llama/<variant>/`, which `electron-builder.config.mjs` and the signing step use. On
   Windows run it from a VS x64 developer shell with clang, ninja and git; the Vulkan variant
   needs the Vulkan SDK. A local build of both variants takes a while; CI builds them in
-  parallel (`llama-windows` job) and `package-windows` uses those builds.
+  parallel (`win-x64 engines` jobs) and `win-x64 package` uses those builds.
+
+## Other build targets (ADR 0023)
+
+The variants each target builds are in `build/targets.json`: `cpu` and `metal` on `macos-arm64`
+(Metal shaders compiled into the library, Metal off in the `cpu` build), `cpu` and `vulkan` on
+Linux. On macOS and Linux the program finds its libraries next to itself (rpath `@loader_path` /
+`$ORIGIN`), so `build/out/llama/<variant>/` works wherever it is copied. macOS builds target
+macOS 15 or later, AIOS's minimum (ADR 0023, D7). Neither OS ships yet.
 
 ## Key delivery (M-19, SR-08)
 
@@ -38,7 +46,7 @@ The backend derives the engine key from its own token, writes it to the
 engine's stdin and closes the pipe. The engine is a child of the backend.
 
 Proven by `tests/engine/test_engine.py` on the CPU and Vulkan builds, on Linux and
-Windows, in every CI run (`llama-linux`, `llama-windows`):
+Windows, in every CI run (`linux-x64 engines`, `win-x64 engines`):
 
 | Rule | Test |
 |---|---|

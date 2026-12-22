@@ -10,7 +10,7 @@ it found. The prototype simulates everything; its handover lists the open points
 
 **Decision.**
 - **Reading, behind the platform layer.** `aios_common.platforms.network` reads TCP connections
-  and listening ports with psutil (no administrator rights). `windows_network` adds, in one
+  and listening ports with psutil (no administrator rights). `windows.network` adds, in one
   Windows PowerShell run per check, the publisher of each program (`Get-AuthenticodeSignature`;
   for a file that is not signed itself, inside a Store or Windows package in the folders Windows
   keeps them in, the package's publisher as the app names it, `Get-AppxPackage`), Windows Firewall
@@ -39,7 +39,7 @@ it found. The prototype simulates everything; its handover lists the open points
   14 days shows as "14 days ago or more".
 - **The backend sends codes and data, the UI writes the words.** A finding is a rule (`kind`), a
   label and the facts it is about. Every sentence, step and OS name is in
-  `apps/ui/src/features/network-security/` and `apps/ui/src/lib/platform/`, so nothing that reads
+  `apps/ui/src/features/network-security/` and `apps/ui/src/lib/platform.ts`, so nothing that reads
   like content is built in the backend, and a program's name reaches the model as data.
 - **Explanations: the default local model, outside any conversation.** The finding's facts go to
   the model as JSON with an instruction never to follow text inside them. An explanation holds the
@@ -69,7 +69,7 @@ it found. The prototype simulates everything; its handover lists the open points
   publishers, firewall and shares are then "Could not check". The release build signs it with the
   `.exe` files (`build/platforms/windows/signing/sign.ps1`, checked by `verify-signatures.ps1`); Bypass then goes.
 
-**Where.** `packages/py/aios-common/src/aios_common/platforms/network.py`, `windows_network.py`;
+**Where.** `packages/py/aios-common/src/aios_common/platforms/network.py`, `platforms/windows/network.py`;
 `services/backend/aios_backend/apps/network_security/`; `apps/ui/src/features/network-security/`,
 `apps/ui/src/lib/networkSecurity.ts`; tests in `services/backend/tests/test_network_security.py`
 and `apps/ui/src/features/network-security/view.test.ts`.

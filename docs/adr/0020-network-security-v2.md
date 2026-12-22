@@ -97,7 +97,7 @@ F11 waits for the skills sandbox.
   was tried, from where, the name the other computer gave itself, and whether the name typed is an
   account here. Nothing about files is kept (ADR 0021: counts only, for three folders).
 - **Words.** The backend sends codes and data; the UI words them (`features/network-security/`),
-  and Windows' names are in `lib/platform.ts`. The model gets a burst's count and length, not when
+  and Windows' names are in `lib/platform/`. The model gets a burst's count and length, not when
   it was.
 
 **Consequences.**
@@ -146,7 +146,7 @@ personal use for now, so it is not shown yet. A signed helper or a per-machine i
 needed before any pilot.
 
 **Where.** `packages/py/aios-common/src/aios_common/platforms/network_logs.py`,
-`windows_network_logs.py`, `network-admin.ps1`, `network-logs.ps1`, `network-sysmon.xml`;
+`windows/network_logs.py`, `network-admin.ps1`, `network-logs.ps1`, `network-sysmon.xml`;
 `services/backend/aios_backend/apps/network_security/watch.py` and `service.py`;
 `apps/ui/src/features/network-security/AdminCard.tsx`, `HistorySection.tsx`, `view.ts`; tests in
 `services/backend/tests/test_network_security_v2.py` and

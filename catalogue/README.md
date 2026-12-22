@@ -34,7 +34,7 @@ The script:
 4. Runs `convert_hf_to_gguf.py --outtype bf16` and then `llama-quantize … Q4_K_M`.
 5. Writes `artefact.sha256`, `artefact.size_bytes` and `conversion.version` back into the entry.
 
-The release zips in `build/llama` contain binaries only. `convert_hf_to_gguf.py` comes from the
+The release zips in `build/engines/llama` contain binaries only. `convert_hf_to_gguf.py` comes from the
 llama.cpp source tree at the same commit.
 
 ## `source_weights_digest`

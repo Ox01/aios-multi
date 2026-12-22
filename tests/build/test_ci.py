@@ -138,3 +138,16 @@ def test_a_test_build_is_never_signed() -> None:
     refusals = [s for s in PACKAGE["target"]["steps"] if "exit 1" in s.get("run", "")]
     assert "inputs.sign && steps.t.outputs.shipped != 'true'" in [s["if"] for s in refusals]
     assert PACKAGE["package"]["needs"] == "target"
+
+
+def test_ci_refreshes_the_package_lists_before_it_installs() -> None:
+    """A runner image's package lists are as old as the image. Ubuntu removes a version once it
+    has a newer one, so an install without ``apt-get update`` works until it asks for one."""
+    lines = [
+        f"{path.name}: {line.strip()}"
+        for path in sorted((ROOT / ".github").rglob("*.yml"))
+        for line in path.read_text("utf-8").splitlines()
+        if "apt-get install" in line
+    ]
+    assert lines
+    assert [line for line in lines if "apt-get update && sudo apt-get install" not in line] == []

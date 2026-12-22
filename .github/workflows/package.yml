@@ -157,7 +157,7 @@ jobs:
       # backend, evidence writer and engines, with a throw-away key store. Before the upload, so a
       # package that does not start is never handed out.
       - if: inputs.package && needs.target.outputs.shipped != 'true' && runner.os == 'Linux'
-        run: sudo apt-get install -y gnome-keyring dbus
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-keyring dbus libglib2.0-bin
       - if: inputs.package && needs.target.outputs.shipped != 'true'
         name: The packaged test build starts and signs its activity log
         run: uv run python tools/smoke_backend.py --target ${{ inputs.target }} --packaged

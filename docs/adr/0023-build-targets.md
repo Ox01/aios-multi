@@ -66,8 +66,9 @@ next, and is what this ADR prepares for.
   (`test_build` in `build/targets.json`): its package then starts, and says it is a test build at
   every start. macOS does, so testers can use it; Linux does not, until its security review (B14).
   A target that does not ship is never signed or released.
-- **Windows does not change.** The installer holds the same files as before, and the engines are
-  built with the same flags. The API gains the value `metal` and the field `unified_memory`.
+- **Windows does not change.** The installer holds the same files as before; five scripts moved
+  into `platforms/windows/`. The engines are built with the same flags. The API gains the value
+  `metal` and the field `unified_memory`.
 
 **Postponed decisions.** Each one has a gate it must be settled before.
 

@@ -71,12 +71,21 @@ def test_system_memory_is_what_windows_can_use_not_what_is_installed() -> None:
     assert one(machine(ram_gb=64, usable_ram_bytes=need - 1), e).problem == "memory"
 
 
+@pytest.fixture
+def pc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A computer whose graphics memory is its own, also when the tests run on a Mac, where the
+    platform says that every device shares the system memory."""
+    monkeypatch.setattr(hardware, "current", WindowsPlatform)
+
+
+@pytest.mark.usefixtures("pc")
 def test_built_in_graphics_count_as_system_memory() -> None:
     row = profile(card_free_bytes=8 * GIB, card_total_bytes=8 * GIB, card_integrated=True)
     assert hardware.machine(row).card_free_bytes == 0
     assert hardware.machine(row).card_bytes == 0
 
 
+@pytest.mark.usefixtures("pc")
 def test_a_device_not_known_to_be_a_separate_card_counts_as_built_in() -> None:
     """The 2015 laptop: the engine did not say which device was built in, so the Intel graphics
     (7 GB of the computer's own memory) were taken for the card, and Ornith was suggested."""
@@ -86,6 +95,7 @@ def test_a_device_not_known_to_be_a_separate_card_counts_as_built_in() -> None:
     assert hardware.card([unknown]) == (7055 * MIB, 8889 * MIB, True)
 
 
+@pytest.mark.usefixtures("pc")
 def test_the_card_is_the_separate_one_with_most_free_memory() -> None:
     built_in = GpuDevice(16 * GIB, 15 * GIB, integrated=True)
     small, big = GpuDevice(4 * GIB, 3 * GIB, False), GpuDevice(8 * GIB, 7 * GIB, False)

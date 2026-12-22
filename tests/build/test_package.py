@@ -41,9 +41,9 @@ def test_skip_engines_uses_the_engines_already_built(package: ModuleType) -> Non
 
 
 def test_electron_builder_gets_the_target(package: ModuleType) -> None:
-    target = package.targets.by_id("linux-x64")
+    target = package.targets.by_id("macos-arm64")
     envs = [env for cmd, env in package.steps(target, False) if "package" in cmd]
-    assert envs == [{"AIOS_TARGET": "linux-x64"}]
+    assert envs == [{"AIOS_TARGET": "macos-arm64"}]
 
 
 def test_refuses_another_machines_target(

@@ -17,6 +17,7 @@ from aios_common import keystore, paths, platforms
 from aios_common.platforms import (
     GenericPlatform,
     LinuxPlatform,
+    MacOSPlatform,
     PosixPlatform,
     UnsupportedPlatform,
     WindowsPlatform,
@@ -45,16 +46,19 @@ OS_SPECIFIC = re.compile(
 def test_only_windows_ships() -> None:
     assert WindowsPlatform.shipped is True
     assert GenericPlatform.shipped is False
+    assert MacOSPlatform.shipped is False  # being ported (ADR 0023)
     # B14: Linux ships only after the security review of the Linux rules.
     assert LinuxPlatform.shipped is False
     assert platforms.require_shipped(WindowsPlatform()).id == "windows"
-    for unshipped in (GenericPlatform(), LinuxPlatform()):
+    for unshipped in (GenericPlatform(), MacOSPlatform(), LinuxPlatform()):
         with pytest.raises(UnsupportedPlatform):
             platforms.require_shipped(unshipped)
 
 
 def test_current_platform_matches_this_machine() -> None:
-    expected = {"win32": "windows", "linux": "linux"}.get(sys.platform, "generic")
+    expected = {"win32": "windows", "darwin": "macos", "linux": "linux"}.get(
+        sys.platform, "generic"
+    )
     assert platforms.current().id == expected
     assert platforms.for_id("linux").id == "linux"
 
@@ -140,6 +144,28 @@ def test_posix_children_get_a_private_minimal_environment(tmp_path: Path) -> Non
     assert GenericPlatform.orphan_parent_pid == 1
 
 
+def test_the_key_store_child_keeps_the_real_home_only_on_macos(tmp_path: Path) -> None:
+    """The evidence writer reads its key from the Keychain, which is found through HOME; the
+    engines keep their private HOME (child_env)."""
+    pwd = pytest.importorskip("pwd")
+
+    bin_dir, temp = tmp_path / "bin", tmp_path / "tmp"
+    writer = MacOSPlatform().child_env(bin_dir, temp, key_store=True)
+    engine = MacOSPlatform().child_env(bin_dir, temp)
+    assert writer == engine | {"HOME": pwd.getpwuid(os.getuid()).pw_dir}
+    assert engine["HOME"] == str(temp)
+    # The base: nothing more is needed.
+    assert GenericPlatform().child_env(
+        bin_dir, temp, key_store=True
+    ) == GenericPlatform().child_env(bin_dir, temp)
+
+
+def test_only_macos_says_every_graphics_device_shares_the_system_memory() -> None:
+    assert MacOSPlatform.gpu_shares_memory is True
+    for other in (WindowsPlatform, LinuxPlatform, GenericPlatform):
+        assert other.gpu_shares_memory is None  # it depends on the device
+
+
 def test_os_specific_code_lives_only_in_the_platform_layer() -> None:
     offenders = [
         f"{path.relative_to(ROOT)}:{n}"
@@ -166,6 +192,56 @@ def test_shipped_platform_refuses_an_unexpected_key_store(monkeypatch: pytest.Mo
             keystore.get_secret("db-key")
     finally:
         keystore._checked.cache_clear()
+
+
+def test_macos_folders_keystore_and_gpu_build() -> None:
+    mac = MacOSPlatform()
+    assert mac.data_dir() == Path.home() / "Library" / "Application Support" / "AIOS"
+    assert mac.operator_dir() == Path("/Library/Application Support/AIOS")
+    assert mac.keyring_backend == "keyring.backends.macOS.Keyring"
+    assert mac.gpu_build == "metal"
+    assert mac.orphan_parent_pid == 1  # launchd
+    exe = Path("/Applications/AIOS.app/Contents/Resources/backend/backend")
+    assert mac.installed_models_dir(exe) == mac.data_dir() / "models"  # never inside the bundle
+
+
+def test_macos_hardware_from_sysctl(tmp_path: Path) -> None:
+    from aios_common.platforms.macos.hardware import hardware
+
+    strings = {"machdep.cpu.brand_string": "Apple M2 Pro", "kern.osproductversion": "15.2"}
+    numbers = {"hw.memsize": 32 * GIB, "hw.physicalcpu": 12}
+    hw = hardware(tmp_path, strings.get, numbers.get)
+    assert (hw.cpu, hw.ram_gb, hw.usable_ram_bytes, hw.physical_cores) == (
+        "Apple M2 Pro",
+        32,
+        32 * GIB,
+        12,
+    )
+    assert hw.vram_gb is None  # no separate card: MacOSPlatform.gpu_shares_memory
+    assert hw.gpu_name == "Apple M2 Pro graphics" and hw.gpu_driver_ok is True
+    assert hw.memory_bandwidth_gbs == hw.gpu_bandwidth_gbs == 200.0
+    assert hw.os == "macOS 15.2"
+
+
+def test_macos_hardware_of_an_unknown_chip(tmp_path: Path) -> None:
+    from aios_common.platforms.macos.hardware import hardware
+
+    hw = hardware(
+        tmp_path, {"machdep.cpu.brand_string": "Apple M9"}.get, {"hw.memsize": 8 * GIB}.get
+    )
+    assert hw.memory_bandwidth_gbs is None and hw.ram_gb == 8
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="reads this Mac")
+def test_this_mac_is_read_with_sysctl(tmp_path: Path) -> None:
+    hw = MacOSPlatform().hardware(tmp_path)
+    assert hw.ram_gb > 0 and hw.cpu and hw.os.startswith("macOS")
+
+
+def test_a_test_build_may_start_on_an_os_that_does_not_ship() -> None:
+    with pytest.raises(UnsupportedPlatform):
+        platforms.require_shipped(MacOSPlatform())
+    assert platforms.require_shipped(MacOSPlatform(), test_build=True).id == "macos"
 
 
 # ---- Linux (AIOS for Linux Requirements v1.0) -----------------------------------------------
@@ -426,6 +502,29 @@ def test_r4_linux_backend_files_are_private_to_the_user() -> None:
     before = os.umask(0o022)
     try:
         LinuxPlatform().secure_process()
+        assert os.umask(0o022) == 0o077
+    finally:
+        os.umask(before)
+
+
+@ON_POSIX
+def test_r4_macos_data_folder_is_private_from_the_start(tmp_path: Path) -> None:
+    """As on Linux (review of the Linux port): the data folder is private from the moment it is
+    made, and made private again when an earlier run or another tool left it wider. ~/Library is
+    private already; this does not rely on it."""
+    data = tmp_path / "AIOS"
+    MacOSPlatform().make_private_dir(data)
+    assert data.stat().st_mode & 0o777 == 0o700
+    data.chmod(0o755)
+    MacOSPlatform().make_private_dir(data)
+    assert data.stat().st_mode & 0o777 == 0o700
+
+
+@ON_POSIX
+def test_r4_macos_backend_files_are_private_to_the_user() -> None:
+    before = os.umask(0o022)
+    try:
+        MacOSPlatform().secure_process()
         assert os.umask(0o022) == 0o077
     finally:
         os.umask(before)

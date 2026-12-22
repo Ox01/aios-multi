@@ -10,7 +10,7 @@
     "^(win|macos|linux)-(x64|arm64)$": { "$ref": "#/$defs/target" }
   },
   "additionalProperties": false,
-  "minProperties": 2,
+  "minProperties": 3,
   "$defs": {
     "target": {
       "type": "object",

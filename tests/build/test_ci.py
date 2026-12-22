@@ -17,7 +17,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 CI = (WORKFLOWS / "ci.yml").read_text("utf-8")
-TARGET_WORKFLOWS = CI
+# Every workflow that runs per-target jobs (macOS runs in its own workflow, ADR 0023).
+TARGET_WORKFLOWS = CI + (WORKFLOWS / "macos.yml").read_text("utf-8")
 RULESET = json.loads((ROOT / "tools" / "github" / "main-ruleset.json").read_text("utf-8"))
 PACKAGE = yaml.safe_load((WORKFLOWS / "package.yml").read_text("utf-8"))["jobs"]
 JOB = re.compile(
@@ -76,9 +77,21 @@ def test_github_outputs(targets: ModuleType) -> None:
     assert outputs["runner"] == "windows-latest"
     assert outputs["exe_suffix"] == ".exe"
     assert outputs["sign"] == "azure"
+    assert targets.github_outputs(targets.by_id("macos-arm64"))["sign"] == ""
     assert json.loads(outputs["variants"]) == ["cpu", "vulkan"]
     assert outputs["gpu"] == "vulkan"
+    assert targets.github_outputs(targets.by_id("macos-arm64"))["gpu"] == "metal"
     assert targets.github_outputs(targets.by_id("linux-x64"))["exe_suffix"] == ""
+
+
+def test_macos_ci_is_its_own_workflow_and_ci_ignores_labels(targets: ModuleType) -> None:
+    """Labelling a pull request must not restart ci.yml (ADR 0023): only macos.yml listens."""
+    assert not re.search(r"types: \[.*\blabeled\b", CI)  # ci.yml does not run on labelling
+    assert not re.search(r"runs-on: macos", CI)  # and runs nothing on macOS
+    assert ("macos-arm64", "engines") in target_jobs() and (
+        "macos-arm64",
+        "package",
+    ) in target_jobs()
 
 
 def test_release_builds_with_the_same_workflows_as_ci() -> None:
@@ -90,6 +103,33 @@ def test_release_builds_with_the_same_workflows_as_ci() -> None:
     assert "secrets: inherit" in release
     for own_build in ("build/engines/build.py", "build:llama", "build:whisper", "pyinstaller"):
         assert own_build not in release, own_build
+
+
+def test_macos_cross_os_runs_only_after_the_mac_made_its_packages() -> None:
+    """A macOS checks job GitHub cancelled for want of a runner made no packages: the jobs that
+    open them must not run then, or they fail on a missing artefact (ADR 0023)."""
+    macos = (WORKFLOWS / "macos.yml").read_text("utf-8")
+    job = re.search(r"^  cross-os:\n(?:    .*\n|\s*\n)*?    if: (.*)$", macos, re.M)
+    assert job is not None
+    condition = job.group(1)
+    assert "needs.checks.result == 'success'" in condition
+    assert "needs.checks.result == 'failure'" in condition
+    assert "!= 'skipped'" not in condition and "cancelled'" not in condition
+
+
+def test_a_test_build_is_started_before_it_is_handed_out(targets: ModuleType) -> None:
+    """CI starts the programs of a packaged test build (ADR 0023), and uploads the package only
+    after that."""
+    assert PACKAGE["target"]["outputs"]["test_build"] == "${{ steps.t.outputs.test_build }}"
+    steps = PACKAGE["package"]["steps"]
+    [started] = [i for i, s in enumerate(steps) if "--packaged" in s.get("run", "")]
+    assert steps[started]["if"] == "inputs.package && needs.target.outputs.test_build == 'true'"
+    [upload] = [i for i, s in enumerate(steps) if "upload-artifact" in s.get("uses", "")]
+    assert started < upload
+    for t in targets.load().values():
+        if t.test_build:
+            settings = targets.platform_settings(t)
+            assert settings.PACKAGED_RESOURCES and callable(settings.smoke_session), t.id
 
 
 def test_a_target_that_does_not_ship_is_never_signed() -> None:

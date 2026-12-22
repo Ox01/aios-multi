@@ -14,6 +14,19 @@
     "shipped": true,
     "test_build": false
   },
+  "macos-arm64": {
+    "platform": "macos",
+    "node": "darwin",
+    "py": "darwin",
+    "arch": "arm64",
+    "runner": "macos-15",
+    "engines": { "variants": ["cpu", "metal"], "gpu": "metal" },
+    "package": ["dmg", "zip"],
+    "sign": null,
+    "update_feed": null,
+    "shipped": false,
+    "test_build": true
+  },
   "linux-x64": {
     "platform": "linux",
     "node": "linux",

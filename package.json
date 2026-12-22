@@ -14,6 +14,7 @@
     "test": "turbo run test",
     "package": "uv run python build/package.py",
     "package:win": "uv run python build/package.py --target win-x64",
+    "package:mac": "uv run python build/package.py --target macos-arm64",
     "package:linux": "uv run python build/package.py --target linux-x64",
     "build:llama": "uv run python build/engines/build.py llama",
     "build:whisper": "uv run python build/engines/build.py whisper",

@@ -3,6 +3,7 @@
 # target; uses the engines its engines.yml run uploaded.
 #   backend + evidence writer build and start (B-03 / AC-23; D-01 / AC-10 on a shipped target)
 #   installer as an artefact (B-02 step two), with its SBOM (B-05)
+#   a test build (build/targets.json, test_build): the packaged app's programs started, activity log signed
 #   sign: the target's signing method from build/targets.json (Windows: Azure Artifact Signing,
 #     A-01, every program and the installer, and a check that nothing is left unsigned; Linux: a
 #     SHA-256 file and a detached GPG signature of the .deb, P5). Needs the caller's secrets
@@ -38,6 +39,7 @@ jobs:
     outputs:
       runner: ${{ steps.t.outputs.runner }}
       sign: ${{ steps.t.outputs.sign }}
+      test_build: ${{ steps.t.outputs.test_build }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - id: t
@@ -147,6 +149,15 @@ jobs:
           gpg --batch --verify "$deb.asc" "$deb"
           sha256sum -c "$deb.sha256"
           rm -rf "$GNUPGHOME"
+      - if: inputs.package && runner.os == 'macOS'
+        name: The app's ad-hoc signature is valid (build/platforms/macos/adhoc-sign.mjs)
+        shell: bash
+        run: for app in apps/desktop/release/mac*/*.app; do codesign --verify --deep --strict --verbose=2 "$app"; done
+      # Start what a tester would install: its backend, evidence writer and engines, with a
+      # throw-away key store. Before the upload, so a package that does not start is never handed out.
+      - if: inputs.package && needs.target.outputs.test_build == 'true'
+        name: The packaged test build starts and signs its activity log
+        run: uv run python tools/smoke_backend.py --target ${{ inputs.target }} --packaged
       - if: inputs.package && runner.os == 'Windows'
         name: Installer size (in the job summary; the base for a size limit)
         shell: pwsh

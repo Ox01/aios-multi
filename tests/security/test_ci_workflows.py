@@ -161,7 +161,7 @@ def test_every_required_check_is_a_ci_job() -> None:
     )
 
 
-@pytest.mark.parametrize("workflow", ["ci.yml"])
+@pytest.mark.parametrize("workflow", ["ci.yml", "macos.yml"])
 def test_nightly_alert_waits_for_every_ci_job(workflow: str) -> None:
     jobs = _jobs(ROOT / ".github" / "workflows" / workflow)
     others = set(jobs) - {"nightly-alert"}
@@ -179,3 +179,8 @@ def test_reusable_workflow_checks_are_named_after_the_caller() -> None:
     contexts = check_contexts("engines-win-x64", caller)
     assert any(_reports(c, "win-x64 engines / llama cpu") for c in contexts)
     assert not any(_reports(c, "macos-arm64 engines / llama cpu") for c in contexts)
+    # The one-job build runs only for a caller that asks for it (macOS); the matrix only without.
+    assert "win-x64 engines / all" not in contexts
+    one_job = {**caller, "name": "macos-arm64 engines", "with": {"one_job": True}}
+    assert "macos-arm64 engines / all" in check_contexts("engines-macos-arm64", one_job)
+    assert not any("matrix" in c for c in check_contexts("engines-macos-arm64", one_job))

@@ -43,7 +43,7 @@ def test_targets_json_matches_its_schema() -> None:
 
 def test_loader_reads_every_target(targets: ModuleType) -> None:
     loaded = targets.load()
-    assert {"win-x64", "linux-x64"} <= set(loaded)
+    assert {"win-x64", "macos-arm64", "linux-x64"} <= set(loaded)
     win = loaded["win-x64"]
     assert (win.platform, win.arch, win.engines.variants, win.engines.gpu) == (
         "windows",
@@ -74,9 +74,10 @@ def test_shipped_matches_the_python_platform_layer(targets: ModuleType) -> None:
 
 
 def test_a_shipped_target_is_not_a_test_build(targets: ModuleType) -> None:
-    """Linux refuses to start until its security review (B14)."""
+    """Linux refuses to start until its security review (B14); macOS starts as a test build."""
     assert not [t.id for t in targets.load().values() if t.shipped and t.test_build]
     assert {t.id: t.test_build for t in targets.load().values() if not t.shipped} == {
+        "macos-arm64": True,
         "linux-x64": False,
     }
 
@@ -95,7 +96,7 @@ def test_every_shipped_target_has_a_shipping_sqlcipher_pin(targets: ModuleType) 
     ("sys_platform", "machine", "expected"),
     [
         ("win32", "AMD64", "win-x64"),
-        ("darwin", "arm64", None),
+        ("darwin", "arm64", "macos-arm64"),
         ("linux", "x86_64", "linux-x64"),
         ("linux", "aarch64", None),
         ("darwin", "x86_64", None),

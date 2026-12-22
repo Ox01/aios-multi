@@ -103,7 +103,7 @@ The next platform is macOS on Apple Silicon, then Linux.
 - CI check names change, so `tools/github/main-ruleset.json` is updated in the same pull request.
 - macOS runners cost more CI minutes. Full macOS jobs run on `main`, nightly and on release; pull
   requests run a reduced set until macOS ships.
-- The "This version of AIOS runs on Windows only" message lists the shipped OSes from the platform
-  layer instead of naming Windows.
+- The message an OS that does not ship gets names the OSes AIOS runs on (`UNSUPPORTED_MESSAGE`,
+  `apps/desktop/src/main/platform/index.ts`), so shipping another OS updates it.
 - ADR 0013 still holds for the runtime. Its build bullet ("build inputs are keyed by platform") is
   replaced by this ADR.

@@ -1,9 +1,10 @@
 # Developing on Linux
 
-Linux is a build target (`linux-x64` in `build/targets.json`) that does not ship yet. Development
-and every test run here (CI runs on Ubuntu); the desktop app runs on the development fallback
-platform, and there is no installer yet. The backend, the test suites and the CPU engine builds
-were checked on Ubuntu 24.04, x86-64.
+Linux is a build target (`linux-x64` in `build/targets.json`) that does not ship yet: it waits for
+its security review ([ADR 0019](../adr/0019-linux-port.md)). Development and every test run here
+(CI runs on Ubuntu 24.04 and 26.04), on the Linux platform layer. `pnpm package:linux` makes a
+`.deb` for Ubuntu 24.04 and 26.04, x86-64; it is a **test build**, which says so at every start and
+must not be used with real data. Testers: [pilot-guide/linux.md](../pilot-guide/linux.md).
 
 Commands that are the same on every OS are in the [README](../../README.md#everyday-commands).
 
@@ -64,19 +65,19 @@ Three terminals, all in the repository folder: the same commands as on Windows.
 | 2 - UI in the browser | `pnpm dev:ui` | http://localhost:5173 shows the first-run wizard on simulated data |
 | 3 - the desktop app | `pnpm dev:desktop` | A window with the first-run wizard, on a backend Electron starts itself (needs a desktop session) |
 
-The UI in the browser shows another OS's wording with `?platform=<id>` (once that OS has its own
-wording in `apps/ui/src/lib/platform/`).
+The UI in the browser shows another OS's wording with `?platform=<id>`.
 
-Where the development fallback keeps things:
+Where the Linux platform layer keeps things:
 
 | What | Where |
 | --- | --- |
-| Data (desktop profile) | `$XDG_DATA_HOME/AIOS`, normally `~/.local/share/AIOS` |
-| Operator settings | `$XDG_CONFIG_HOME/AIOS`, normally `~/.config/AIOS` |
+| Data (desktop profile) | `$XDG_DATA_HOME/aios`, normally `~/.local/share/aios` |
+| Operator settings | `/etc/aios` |
+| Keys | The login keyring (Secret Service); without one the app does not start |
 | Dev database (`pnpm dev:backend`) | `services/backend/.dev/chats.db` (fixed dev key, throw-away data) |
 
-The installed app refuses to start on the fallback ("This version of AIOS runs on Windows only"),
-and so does the backend's desktop profile. Development and test profiles run.
+A packaged app starts because it is a test build; without that mark the app and the backend's
+desktop profile refuse an OS that does not ship. Development and test profiles run.
 
 ## 4. Engines and the backend program
 
@@ -88,9 +89,13 @@ uv run python tools/smoke_backend.py
 ```
 
 The smoke test checks that the evidence writer starts and enforces its token, and that the
-backend program starts and then refuses this OS with the platform error, as it must until Linux
-ships. There is no installer for Linux yet: the package formats are an open decision (ADR 0100,
-D3), so do not run `pnpm package:linux`.
+backend program on its own (outside a test build) starts and then refuses this OS with the
+platform error, as it must until Linux ships.
+
+`pnpm package:linux` builds both engines (cpu, vulkan), the backend and the UI, then
+`apps/desktop/release/aios_<version>_amd64.deb`. What is in the package and why:
+[build/platforms/linux/README.md](../../build/platforms/linux/README.md). CI installs it on clean
+Ubuntu 24.04 and 26.04 (`deb-install`).
 
 ## Troubleshooting
 

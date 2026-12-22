@@ -1,6 +1,7 @@
 """Smoke-test the built backend and evidence writer for one build target (ADR 0100).
 
     uv run python tools/smoke_backend.py [--target win-x64]   # default: this machine's target
+    uv run python tools/smoke_backend.py --packaged   # the test build in apps/desktop/release
 
 Run after PyInstaller has built ``build/out/backend`` and ``build/out/evidence-writer``:
 
@@ -16,6 +17,13 @@ Run after PyInstaller has built ``build/out/backend`` and ``build/out/evidence-w
   must read the handshake and then refuse with the platform error and no READY line. Reaching
   that point proves the bundle imports and starts.
 
+With ``--packaged``, on a target that does not ship: the packaged app is a test build
+(build/platforms/test-build.txt), which does start. The same checks as a shipped backend, run on
+the files a tester installs, and two more: every bundled engine program runs, and creating the
+store gets a signed record from the evidence writer, which needs the key store of both programs
+(on a Mac the writer once started, reported healthy and could not sign). ``smoke_session`` in the
+target's settings.py gives it a key store of its own. The Electron window is not opened.
+
 Exits non-zero if any check fails.
 """
 
@@ -30,11 +38,16 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
 
+import psutil
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "out"
+RELEASE = ROOT / "apps" / "desktop" / "release"
 sys.path.insert(0, str(ROOT / "build"))
 import targets  # noqa: E402  # build/targets.py, loaded by path
 
@@ -48,8 +61,10 @@ def check(name: str, ok: bool, detail: str = "") -> bool:
     return ok
 
 
-def get(port: int, path: str, token: str | None, timeout: float = 10) -> tuple[int, str]:
-    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}")  # noqa: S310 - loopback only
+def get(
+    port: int, path: str, token: str | None, timeout: float = 10, method: str = "GET"
+) -> tuple[int, str]:
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method)  # noqa: S310 - loopback only
     if token:
         req.add_header("Authorization", f"Bearer {token}")
     try:
@@ -102,9 +117,31 @@ def unshipped_backend(exe: Path) -> None:
     )
 
 
-def start(os_: ModuleType, exe: Path, data_dir: str, frame: bytes) -> subprocess.Popen[bytes]:
-    # Same environment as the packaged Electron app gives the backend on that OS.
-    env = os_.backend_env(data_dir)
+@contextmanager
+def session(os_: ModuleType, exe: Path) -> Iterator[tuple[dict[str, str], Path]]:
+    """The environment the packaged Electron app gives the backend on that OS, and its data
+    folder: a throw-away one, or the OS's own ``smoke_session``."""
+    if hasattr(os_, "smoke_session"):
+        writer = exe.parents[1] / "evidence-writer" / ("evidence-writer" + os_.EXE_SUFFIX)
+        with os_.smoke_session([exe, writer]) as (env, data):
+            yield env, data
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            yield os_.backend_env(tmp), Path(tmp)
+
+
+def listening(proc: psutil.Process) -> str:
+    """The local addresses ``proc`` listens on, one per line."""
+    found = proc.net_connections("inet")
+    return "\n".join(sorted({c.laddr.ip for c in found if c.status == psutil.CONN_LISTEN}))
+
+
+def writer_process(backend: int) -> psutil.Process | None:
+    children = psutil.Process(backend).children(recursive=True)
+    return next((c for c in children if c.name().startswith("evidence-writer")), None)
+
+
+def start(env: dict[str, str], exe: Path, frame: bytes) -> subprocess.Popen[bytes]:
     proc = subprocess.Popen(
         [str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env
     )
@@ -114,21 +151,20 @@ def start(os_: ModuleType, exe: Path, data_dir: str, frame: bytes) -> subprocess
     return proc
 
 
-def shipped_backend(os_: ModuleType, exe: Path) -> None:
+def running_backend(os_: ModuleType, exe: Path, *, signs: bool = False) -> None:
     """``os_``: the target's build/platforms/<os>/settings.py, which knows the OS's environment
-    and how to read its sockets and command lines."""
+    and, where psutil cannot, how to read its sockets and command lines. ``signs``: also create
+    the store, so the evidence writer has to read its key and sign."""
     token = base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode()
-    with tempfile.TemporaryDirectory() as data_dir:
-        bad = start(os_, exe, data_dir, b'{"token": "too-short"}\n')
+    with session(os_, exe) as (env, data_dir):
+        bad = start(env, exe, b'{"token": "too-short"}\n')
         code = bad.wait(60)
         assert bad.stdout is not None
         check(
             "Malformed handshake exits 2, no READY", code == 2 and b"READY" not in bad.stdout.read()
         )
 
-        proc = start(
-            os_, exe, data_dir, json.dumps({"token": token, "api_port": 0}).encode() + b"\n"
-        )
+        proc = start(env, exe, json.dumps({"token": token, "api_port": 0}).encode() + b"\n")
         try:
             assert proc.stdout is not None
             started = time.monotonic()
@@ -139,6 +175,9 @@ def shipped_backend(os_: ModuleType, exe: Path) -> None:
                 f"{line} after {time.monotonic() - started:.1f} s",
             )
             if not ready:
+                proc.kill()
+                assert proc.stderr is not None
+                print(proc.stderr.read()[-2000:].decode("utf-8", "replace"))
                 return
             port = int(json.loads(line[6:])["api_port"])
 
@@ -165,7 +204,11 @@ def shipped_backend(os_: ModuleType, exe: Path) -> None:
                 and health.get("evidence_writer") == "ok",
                 body,
             )
-            writer_ports = os_.writer_listening_addresses()
+            if hasattr(os_, "writer_listening_addresses"):
+                writer_ports = os_.writer_listening_addresses()
+            else:
+                child = writer_process(proc.pid)
+                writer_ports = listening(child) if child else "not running"
             check(
                 "evidence-writer listens on 127.0.0.1 only",
                 writer_ports == "127.0.0.1",
@@ -180,33 +223,80 @@ def shipped_backend(os_: ModuleType, exe: Path) -> None:
                 body[:200],
             )
 
-            listen = os_.listening_addresses(port)
+            if hasattr(os_, "listening_addresses"):
+                listen = os_.listening_addresses(port)
+            else:
+                listen = listening(psutil.Process(proc.pid))
             check("Listens on 127.0.0.1 only", listen == "127.0.0.1", repr(listen))
 
-            cmd = os_.command_line(proc.pid)
+            if hasattr(os_, "command_line"):
+                cmd = os_.command_line(proc.pid)
+            else:
+                cmd = " ".join(psutil.Process(proc.pid).cmdline())
             check("Token not in the command line", bool(cmd) and token not in cmd, cmd)
             check(
                 "Token not in the environment",
-                token not in "".join(os.environ.values()),
-                "only " + ", ".join(sorted(os_.backend_env(data_dir))) + " passed",
+                token not in "".join([*os.environ.values(), *env.values()]),
+                "only " + ", ".join(sorted(env)) + " passed",
             )
+            if signs:
+                store_is_signed(port, token)
         finally:
             proc.terminate()
             proc.wait(30)
 
-        logs = [
-            p for p in Path(data_dir).rglob("*") if p.is_file() and p.suffix in {".log", ".txt"}
-        ]
+        logs = [p for p in data_dir.rglob("*") if p.is_file() and p.suffix in {".log", ".txt"}]
         leaked = [p.name for p in logs if token in p.read_text(errors="replace")]
         check("Token not in any log file", not leaked, f"{len(logs)} log files checked")
+        if failures:  # logs hold event names and codes only, never content (invariant 6)
+            for p in logs:
+                print(f"--- {p.name}\n{p.read_text(errors='replace')[-3000:]}")
         assert proc.stderr is not None
         check("Token not in stderr", token.encode() not in proc.stderr.read())
+
+
+def store_is_signed(port: int, token: str) -> None:
+    """Setting up creates the store; its first records must come back signed by the writer."""
+    status, _ = get(port, "/setup/store", token, 60, method="POST")
+    check("Setup creates the store", status == 201, str(status))
+    deadline = time.monotonic() + 60
+    while True:
+        status, body = get(port, "/evidence/status", token)
+        state = json.loads(body) if status == 200 else {}
+        if state == {"writer": "ok", "pending": 0} or time.monotonic() > deadline:
+            break
+        time.sleep(0.5)
+    check("The evidence writer reads its key and signs", state.get("pending") == 0, body)
+    status, body = get(port, "/evidence/checkpoints", token)
+    check("The activity log can be read back", status == 200, body[:200])
+
+
+def bundled_engines(target: targets.Target, resources: Path, suffix: str) -> None:
+    """Each engine program in the package starts: its libraries are there and it may run."""
+    for engine in ("llama", "whisper"):
+        for variant in target.engines.variants:
+            exe = resources / engine / variant / f"{engine}-server{suffix}"
+            out = None
+            if exe.is_file():
+                out = subprocess.run([str(exe), "--help"], capture_output=True, timeout=120)
+            check(
+                f"Bundled {engine} {variant} runs",
+                out is not None and out.returncode == 0,
+                out.stderr[-300:].decode("utf-8", "replace") if out else f"{exe} is missing",
+            )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Smoke-test the built backend and writer.")
     parser.add_argument(
         "--target", help="target id from build/targets.json (default: this machine)"
+    )
+    parser.add_argument(
+        "--packaged",
+        nargs="?",
+        const=True,
+        metavar="RESOURCES",
+        help="start the packaged test build (default: the one in apps/desktop/release)",
     )
     args = parser.parse_args()
     target = targets.by_id(args.target) if args.target else targets.host_target()
@@ -215,13 +305,32 @@ def main() -> int:
     settings = targets.platform_settings(target)
     suffix = settings.EXE_SUFFIX
 
+    if args.packaged:
+        if target.shipped:
+            raise SystemExit(f"{target.id} ships: --packaged is for a test build")
+        if args.packaged is True:
+            found = sorted(RELEASE.glob(settings.PACKAGED_RESOURCES))
+            if len(found) != 1:
+                raise SystemExit(f"{len(found)} packaged apps in {RELEASE}: package one first")
+            resources = found[0]
+        else:
+            resources = Path(args.packaged).resolve()
+        check("The package is marked as a test build", (resources / "test-build.txt").is_file())
+        bundled_engines(target, resources, suffix)
+        running_backend(settings, resources / "backend" / ("backend" + suffix), signs=True)
+        return report(target)
+
     writer(suffix)
     exe = OUT / "backend" / ("backend" + suffix)
     if check("backend was built", exe.is_file(), str(exe)):
         if target.shipped:
-            shipped_backend(settings, exe)
+            running_backend(settings, exe)
         else:
             unshipped_backend(exe)
+    return report(target)
+
+
+def report(target: targets.Target) -> int:
     print(f"{target.id}: {len(failures)} failed" if failures else f"{target.id}: all checks passed")
     return 1 if failures else 0
 

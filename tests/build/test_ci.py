@@ -1,7 +1,7 @@
 """CI covers the build targets (ADR 0100), and the required checks name jobs that exist.
 
 ci.yml calls .github/workflows/engines.yml and package.yml once per target, as jobs named
-"<target> engines" and "<target> package". Read as text: no YAML parser is a dependency.
+"<target> engines" and "<target> package".
 """
 
 import importlib.util
@@ -12,6 +12,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -19,6 +20,7 @@ CI = (WORKFLOWS / "ci.yml").read_text("utf-8")
 # Every workflow that runs per-target jobs (macOS runs in its own workflow, ADR 0100).
 TARGET_WORKFLOWS = CI + (WORKFLOWS / "macos.yml").read_text("utf-8")
 RULESET = json.loads((ROOT / "tools" / "github" / "main-ruleset.json").read_text("utf-8"))
+PACKAGE = yaml.safe_load((WORKFLOWS / "package.yml").read_text("utf-8"))["jobs"]
 JOB = re.compile(
     r"^  [\w-]+:(?: +#.*)?\n    name: (\S+) (engines|package)\n    (?:needs: .*\n    )?(?:if: .*\n    )?uses: (\S+)",
     re.M,
@@ -113,3 +115,26 @@ def test_macos_cross_os_runs_only_after_the_mac_made_its_packages() -> None:
     assert "needs.checks.result == 'success'" in condition
     assert "needs.checks.result == 'failure'" in condition
     assert "!= 'skipped'" not in condition and "cancelled'" not in condition
+
+
+def test_a_test_build_is_started_before_it_is_handed_out(targets: ModuleType) -> None:
+    """A target that does not ship makes a test build (ADR 0100). CI starts the packaged app's
+    programs, and uploads the package only after that."""
+    assert PACKAGE["target"]["outputs"]["shipped"] == "${{ steps.t.outputs.shipped }}"
+    steps = PACKAGE["package"]["steps"]
+    [started] = [i for i, s in enumerate(steps) if "--packaged" in s.get("run", "")]
+    assert steps[started]["if"] == "inputs.package && needs.target.outputs.shipped != 'true'"
+    [upload] = [i for i, s in enumerate(steps) if "upload-artifact" in s.get("uses", "")]
+    assert started < upload
+    for t in targets.load().values():
+        if not t.shipped:
+            settings = targets.platform_settings(t)
+            assert settings.PACKAGED_RESOURCES and callable(settings.smoke_session), t.id
+
+
+def test_a_test_build_is_never_signed() -> None:
+    """Signing is for releases: the job that every signing step waits for fails first on a target
+    that does not ship."""
+    refusals = [s for s in PACKAGE["target"]["steps"] if "exit 1" in s.get("run", "")]
+    assert "inputs.sign && steps.t.outputs.shipped != 'true'" in [s["if"] for s in refusals]
+    assert PACKAGE["package"]["needs"] == "target"

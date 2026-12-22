@@ -133,8 +133,10 @@ macOS: [docs/development/macos.md](development/macos.md).
    shows it with `?platform=<id>`.
 5. **Build:**
    - `build/platforms/<os>/settings.py`: the OS's engine CMake flags and shipped files, its
-     program suffix and, once it ships, the probes of the backend smoke test (the shared tools
-     load it and never check the OS); a new GPU variant goes in `build/engines/build.py`;
+     program suffix, where the packaged app's resources are (`PACKAGED_RESOURCES`) and a
+     throw-away key store for the smoke test (`smoke_session`), so CI starts the test build and
+     has it sign its activity log (`tools/smoke_backend.py --packaged`). The shared tools load it
+     and never check the OS; a new GPU variant goes in `build/engines/build.py`;
    - `build/sqlcipher/pin.json` (with `services/backend/pyproject.toml` and `uv.lock`): the
      SQLCipher build for each target; `ships: true` and its `cipher_version` before it ships;
    - `build/platforms/<os>/electron-builder.mjs`: installer, icons, the OS's own resources and

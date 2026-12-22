@@ -1,10 +1,12 @@
 """Stop ends an engine answer at once, also while the engine sends nothing (G-02).
 
-Stop closes the engine request from another thread (``Streamed.abort``) while the answer's own
+Stop ends the engine request from another thread (``Streamed.abort``) while the answer's own
 thread waits for the next bytes. Closing a socket does not wake a thread waiting on it on every
 OS: where it does not, and no more bytes come, the answer waited for the whole read timeout
 (10 minutes) instead of stopping. These tests use an engine that goes quiet, so they fail that
-way on any OS when the socket is not shut down first.
+way on any OS when the socket is not shut down first. Closing it from Stop's thread is not safe
+either (the reader may be just about to wait on it), so the reader closes it, or Stop does a
+moment later if the reader has not.
 """
 
 import contextlib
@@ -108,6 +110,49 @@ def test_g02_stop_ends_an_answer_before_the_engine_answers(path: str) -> None:
         sent = threading.Event()
         threading.Timer(0.3, sent.set).start()  # the request is out by then
         assert _stopped_within(_answer(engine, path), sent) < 2
+
+
+def _socket(stream: engine_client.Streamed) -> socket.socket:
+    sock = stream._response.extensions["network_stream"].get_extra_info("socket")
+    assert isinstance(sock, socket.socket)
+    return sock
+
+
+@pytest.mark.parametrize("path", ["direct", "gateway"])
+def test_g02_stop_does_not_close_the_socket_under_the_reader(path: str) -> None:
+    """Stop shuts the connection down but does not close it at once. The answer's own thread may
+    be just about to wait on the socket; closed under it, the socket's number goes to the next
+    file or socket the process opens, and the thread waits on that one instead (found on macOS:
+    the answer did not end after Stop). The answer still ends and its socket is closed: by the
+    reader as its read ends, or by Stop a moment later where a shutdown does not wake a read
+    (Windows, seen in CI)."""
+    with quiet_engine(HEADERS + _chunk(FIRST_WORD)) as engine:
+        stream = _answer(engine, path)
+        assert next(stream) == "One"
+        sock = _socket(stream)
+        stream.abort()
+        assert stream.stop_report[0] == "shut"
+        assert sock.fileno() != -1, "Stop closed the socket under the reader"
+        started = time.monotonic()
+        with pytest.raises(Exception):  # noqa: B017 - ended by Stop
+            next(stream)
+        assert time.monotonic() - started < engine_client.CLOSE_AFTER_S + 1
+        assert sock.fileno() == -1, "the socket was left open"
+
+
+def test_g02_stop_closes_the_socket_itself_when_the_reader_does_not() -> None:
+    """Where the reader does not end soon after the shutdown (it is not reading, or a shutdown
+    does not wake it on this OS), Stop closes the connection itself a moment later."""
+    with quiet_engine(HEADERS + _chunk(FIRST_WORD)) as engine:
+        stream = engine_client.stream_chat(engine, [{"role": "user", "content": "Count"}])
+        assert next(stream) == "One"
+        sock = _socket(stream)
+        stream.abort()
+        deadline = time.monotonic() + engine_client.CLOSE_AFTER_S + 2
+        while sock.fileno() != -1:
+            assert time.monotonic() < deadline, "nothing closed the socket after Stop"
+            time.sleep(0.02)
+        assert "closed_late" in stream.stop_report
 
 
 @pytest.mark.parametrize("send", [b"", HEADERS + _chunk(FIRST_WORD)])

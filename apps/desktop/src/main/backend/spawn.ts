@@ -48,7 +48,8 @@ export async function startBackend(timeoutMs = BACKEND_START_TIMEOUT_MS): Promis
       repoRoot: repoRoot(),
     }),
   );
-  const proc = spawn(cmd, args, { stdio: ["pipe", "pipe", "inherit"], windowsHide: true, env, detached });
+  // detached: its own process group where the platform ends the backend by group (B8).
+  const proc = spawn(cmd, args, { stdio: ["pipe", "pipe", "inherit"], windowsHide: true, env, detached: detached ?? false });
   child = proc;
   const exited = new Promise<number | null>((resolve) => proc.once("exit", (code) => resolve(code)));
   proc.stdin?.end(handshakeFrame(token));

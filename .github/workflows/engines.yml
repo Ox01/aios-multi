@@ -92,13 +92,13 @@ jobs:
           AIOS_LLAMA_SERVER: ${{ env.OUT }}/llama/${{ matrix.variant }}/llama-server${{ env.EXE }}
           AIOS_TEST_MODEL: ${{ runner.temp }}/test.gguf
         run: uv run pytest -v tests/engine
-      - name: Backend -> engine end to end (local answers, D-05 process manager, Job Object and AC-09 on Windows)
+      - name: Backend -> engine end to end (local answers, D-05 process manager, Job Object and AC-09 on Windows, B6 and T11 on Linux)
         if: matrix.engine == 'llama' && matrix.variant == 'cpu'
         env:
           AIOS_LLAMA_SERVER: ${{ env.OUT }}/llama/cpu/llama-server${{ env.EXE }}
           AIOS_TEST_MODEL: ${{ runner.temp }}/test.gguf
         working-directory: services/backend
-        run: uv run pytest -v tests/test_engine_answers.py tests/test_engine_launcher.py tests/test_engine_lifetime.py tests/test_real_model_chat.py
+        run: uv run pytest -v tests/test_engine_answers.py tests/test_engine_launcher.py tests/test_engine_lifetime.py tests/test_real_model_chat.py tests/test_engine_orphans.py
 
       - name: Fetch voice test model
         if: matrix.engine == 'whisper'
@@ -177,7 +177,7 @@ jobs:
           AIOS_LLAMA_SERVER: ${{ env.OUT }}/llama/cpu/llama-server${{ env.EXE }}
           AIOS_TEST_MODEL: ${{ runner.temp }}/test.gguf
         working-directory: services/backend
-        run: uv run pytest -v tests/test_engine_answers.py tests/test_engine_launcher.py tests/test_engine_lifetime.py tests/test_real_model_chat.py
+        run: uv run pytest -v tests/test_engine_answers.py tests/test_engine_launcher.py tests/test_engine_lifetime.py tests/test_real_model_chat.py tests/test_engine_orphans.py
       - name: Voice engine tests (ADR 0016), every variant
         if: success() || failure()
         env:

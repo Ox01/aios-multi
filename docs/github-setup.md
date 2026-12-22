@@ -20,10 +20,11 @@ Settings that cannot live in the repository. Do once, as an organisation owner o
    ```
    This creates the ruleset `protect-main`: no direct pushes or force-pushes, pull request with one
    approval, **code-owner review required**, conversations resolved, and all CI jobs green
-   (`py-lint`, `py-unit` ×2, `ts-lint`, `ts-unit` ×2, `e2e` ×2, `linux-x64 engines / llama cpu`,
-   `win-x64 engines / llama cpu` and `/ llama vulkan`, `linux-x64 package / build`,
-   `win-x64 package / build`, `audit`, `workflow-lint`), with the branch up to date with `main`
-   before it merges.
+   (`py-lint`, `py-unit` ×3, `ts-lint`, `ts-unit` ×3, `e2e` ×3, `win-x64 engines` and
+   `linux-x64 engines` for `llama` and `whisper`, `cpu` and `vulkan` (×8), `linux-x64 package / build`,
+   `deb-install` ×2, `win-x64 package / build`, the `target` job of each of those four callers
+   (×4; a failed one would skip the build and count as passed), `audit`, `workflow-lint`), with the
+   branch up to date with `main` before it merges.
    The same can be done by hand under Settings → Rules → Rulesets.
    **Re-apply the script whenever `tools/github/main-ruleset.json` changes** (a CI job is added or
    renamed): GitHub only reads the file when the script runs. A required check that no job reports
@@ -34,6 +35,9 @@ Settings that cannot live in the repository. Do once, as an organisation owner o
 6. **Secrets (B-04, B-06).** Settings → Secrets and variables → Actions → New repository secret:
    `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AIOS_SIGN_ENDPOINT`,
    `AIOS_SIGN_ACCOUNT`, `AIOS_SIGN_PROFILE` (from A-01), and `AIOS_FEED_UPLOAD_CMD` (from A-05/B-06).
+   For Linux releases: `AIOS_GPG_PRIVATE_KEY` and `AIOS_GPG_PASSPHRASE`, and the repository
+   *variable* `AIOS_LINUX_RELEASE` ([linux-release-checklist.md](linux-release-checklist.md), 2.2
+   and 2.3).
    GitHub masks them in logs; never put them in files.
 7. **Actions.** Settings → Actions → General: allow GitHub Actions; workflow permissions "Read
    repository contents" (release.yml asks for `contents: write` itself).
@@ -57,8 +61,8 @@ Settings that cannot live in the repository. Do once, as an organisation owner o
 - **B-01**: open a test PR that changes `services/backend/aios_backend/gateway/__init__.py`.
   GitHub requests a review from `security-reviewers`; the merge button stays blocked until the reviewer
   or the deputy approves.
-- **B-02 step one**: open a PR that breaks a test. `py-unit (ubuntu-latest)` and
-  `py-unit (windows-latest)` go red and the PR cannot merge.
+- **B-02 step one**: open a PR that breaks a test. `py-unit (ubuntu-24.04)`,
+  `py-unit (ubuntu-26.04)` and `py-unit (windows-latest)` go red and the PR cannot merge.
 - **B-02 step two**: the `win-x64 package` job uploads the artefact `aios-win-x64-unsigned` with
   `backend.exe` and `AIOS Setup x.y.z.exe` (kept 14 days).
 - **B-02 lock files**: add a dependency to a `pyproject.toml` or `package.json` without relocking;

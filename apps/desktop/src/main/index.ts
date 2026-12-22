@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, Menu } from "electron";
 import { startBackend, stopBackend } from "./backend/spawn.js";
 import { registerIpc } from "./ipc/index.js";
-import { currentPlatform } from "./platform/index.js";
+import { currentPlatform, UNSUPPORTED_MESSAGE } from "./platform/index.js";
 import { onSecondInstance, runStartup, startFailureText, superviseBackend } from "./startup.js";
 import { createMainWindow, createStartupWindow } from "./window.js";
 import { initUpdater } from "./updater.js";
@@ -42,19 +42,21 @@ app.on("second-instance", () => {
 
 app.whenReady().then(async () => {
   if (!primary) return;
+  // The installed app runs only on an OS AIOS ships for. Development builds may run elsewhere so
+  // the code can be worked on, and so may a test build of a port (ADR 0022), which says so at
+  // every start.
+  const testBuild = app.isPackaged && !currentPlatform().shipped;
+  if (testBuild && !isTestBuild()) {
+    dialog.showErrorBox("AIOS", UNSUPPORTED_MESSAGE);
+    app.quit();
+    return;
+  }
+  // Only after that check: a refused start leaves no folder behind (B14).
   const logs = currentPlatform().logsDir(app.isPackaged);
   if (logs) configureLogFile(logs);
   const menu = currentPlatform().applicationMenu();
   if (menu) Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
-  // The installed app runs only on an OS AIOS ships for (Windows). Development builds may run
-  // elsewhere so the code can be worked on, and so may a test build of a port (ADR 0022), which
-  // says so at every start.
-  if (app.isPackaged && !currentPlatform().shipped) {
-    if (!isTestBuild()) {
-      dialog.showErrorBox("AIOS", "This version of AIOS runs on Windows only.");
-      app.quit();
-      return;
-    }
+  if (testBuild) {
     log("app.test_build", { component: "main" });
     await dialog.showMessageBox({ type: "warning", title: "AIOS", ...TEST_BUILD_NOTICE, buttons: ["OK"] });
   }
@@ -74,7 +76,7 @@ app.whenReady().then(async () => {
       else main.once("show", closeStartup);
     },
     askRetryOrQuit: async (code) => {
-      const { detail, canRetry } = startFailureText(code);
+      const { detail, canRetry } = startFailureText(code, currentPlatform().keyStoreUnavailable);
       const { response } = await dialog.showMessageBox(showStarting(), {
         type: "error",
         title: "AIOS",
@@ -92,7 +94,8 @@ app.whenReady().then(async () => {
   });
   if (!backend) return;
   let current = backend;
-  initUpdater(() => current); // respects the update check switch in Settings
+  // Respects the update check switch in Settings. Never on a platform without in-app updates (P6).
+  if (currentPlatform().updates) initUpdater(() => current);
   log("app.ready", { port: backend.apiPort });
   // Crash recovery: a backend that stops while AIOS is open is started again.
   void superviseBackend(backend, {

@@ -30,10 +30,10 @@
     "node": "linux",
     "py": "linux",
     "arch": "x64",
-    "runner": "ubuntu-22.04",
+    "runner": "ubuntu-24.04",
     "engines": { "variants": ["cpu", "vulkan"], "gpu": "vulkan" },
-    "package": ["dir", "tar.gz"],
-    "sign": null,
+    "package": ["deb"],
+    "sign": "gpg",
     "update_feed": null,
     "shipped": false
   }

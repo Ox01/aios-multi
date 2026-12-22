@@ -73,5 +73,6 @@ TypeScript (eslint, `packages/ts/config`):
   ADR 0022): never check the OS or name OS-specific paths, programs or wording outside
   `aios_common/platforms/`, `apps/desktop/src/main/platform/`, `apps/ui/src/lib/platform/` and
   `build/platforms/<os>/`. Build tools take `--target <id>` (`build/targets.json`). Windows is
-  the only shipped target. Guard tests enforce it.
+  the only shipped target; Linux (Ubuntu) and macOS are not shipped until their security review.
+  Guard tests enforce it.
 - Security-relevant paths (see `.github/CODEOWNERS`) need the technical reviewer.

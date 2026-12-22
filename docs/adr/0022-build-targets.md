@@ -68,11 +68,11 @@ The next platform is macOS on Apple Silicon, then Linux.
 
 | # | Decision | Until then | Gate |
 | --- | --- | --- | --- |
-| D1 | IPC-50 on macOS and Linux: children die with a hard-killed backend (Windows uses a Job Object) | **Postponed (2026-12-08).** Graceful stop works; orphans are ended at the next start (IPC-52); the spec marks it pending | `shipped` on macOS or Linux |
+| D1 | IPC-50 on macOS and Linux: children die with a hard-killed backend (Windows uses a Job Object) | **Linux: resolved by the Linux port (ADR 0019, 2026-12-21):** every child is started through `setpriv --pdeathsig KILL`. **macOS: postponed (2026-12-08).** Graceful stop works; orphans are ended at the next start (IPC-52); the spec marks it pending | `shipped` on macOS |
 | D2 | Apple Developer ID signing and notarisation | **No Developer ID for now (2026-12-08):** macOS builds are test builds while AIOS is developed, signed ad hoc only (no Apple account; 2026-12-10, so macOS does not call a downloaded build damaged); no auto-update on macOS; the Keychain asks for the password after each new build | Any macOS build outside the team |
-| D3 | Linux package formats (AppImage, deb, rpm) | **Owned by the Linux port** (a separate piece of work, to be merged later). Until then CI publishes an unpacked folder and a `tar.gz` | Linux packaging |
+| D3 | Linux package formats (AppImage, deb, rpm) | **Resolved by the Linux port (ADR 0019, 2026-12-21):** one `.deb` for Ubuntu 24.04 and 26.04, built on `ubuntu-24.04` and installed on both in CI (`build/platforms/linux/`) | Linux packaging |
 | D4 | AC-22 (remove data on uninstall) and the offline model package next to the installer, on DMG and Linux | **Postponed (2026-12-08).** Not offered there; documented gap | `shipped` on macOS or Linux; spec owner |
-| D5 | Linux without a Secret Service | **Owned by the Linux port.** Until then: refuse to start (FR-30) | Linux security review |
+| D5 | Linux without a Secret Service | **Resolved by the Linux port (ADR 0019, 2026-12-21):** no keyring, no start; AIOS says why and writes nothing (R3, exit code 5) | Linux security review |
 | D6 | SQLCipher on macOS: wheel or built from source | **Resolved 2026-12-08:** the same `sqlcipher3` 0.6.4 wheel (SQLCipher 4.19.0 community) on every target; ADR 0015 amended | macOS development set-up |
 | D7 | Minimum macOS version | **Resolved 2026-12-08: macOS 15 (Sequoia) on Apple silicon**, below | macOS packaging |
 

@@ -40,13 +40,16 @@ class WindowsPlatform(Platform):
             base = str(Path(os.environ.get("SystemDrive", "C:") + "\\") / "ProgramData")
         return Path(base) / "AIOS"
 
-    def installed_models_dir(self, executable: Path) -> Path:
+    def installed_models_dir(self, program: Path) -> Path:
         """``<install folder>/models``, next to the program on the drive the user chose in the
         installer (backend.exe is ``<install folder>/resources/backend/backend.exe``). The
         installer keeps this folder on update (build/platforms/windows/installer/installer.nsh)."""
-        return executable.resolve().parents[2] / "models"
+        return program.resolve().parents[2] / "models"
 
-    def child_env(self, bin_dir: Path, temp_dir: Path) -> dict[str, str]:
+    def child_env(
+        self, bin_dir: Path, temp_dir: Path, *, key_store: bool = False
+    ) -> dict[str, str]:
+        # Credential Manager needs nothing more in the environment: key_store changes nothing.
         root = os.environ["SystemRoot"]
         return {
             "SystemRoot": root,

@@ -7,6 +7,7 @@
 - Every check the ruleset requires (tools/github/main-ruleset.json) is a job CI really runs.
   A renamed job would otherwise leave a required check that never reports, and no pull request
   could merge.
+- Every job a required job needs is required too: a skipped check counts as passed.
 - nightly-alert waits for every other CI job, so any failed nightly run reaches it.
 """
 
@@ -46,17 +47,31 @@ def _uses(job: dict[str, Any]) -> list[str]:
     return found
 
 
+# A called job that runs only when the caller sets a boolean input, or only when it does not.
+_INPUT_IF = re.compile(r"^(?:\$\{\{\s*)?(!?)\s*inputs\.(\w+)(?:\s*\}\})?$")
+
+
+def _runs_for(inner_job: dict[str, Any], given: dict[str, Any]) -> bool:
+    """False for a called job the caller switches off (``if: inputs.one_job`` without it)."""
+    m = _INPUT_IF.match(str(inner_job.get("if", "")).strip())
+    if not m:
+        return True
+    return bool(given.get(m.group(2), False)) != (m.group(1) == "!")
+
+
 def check_contexts(job_id: str, job: dict[str, Any]) -> list[str]:
     """The check names GitHub shows for a job: its name, then its matrix values in brackets. A job
-    that calls a reusable workflow shows each called job as "<caller> / <called job>". A part
-    written as an expression (``${{ matrix.engine }}``) can be any text there."""
+    that calls a reusable workflow shows each called job it runs as "<caller> / <called job>". A
+    part written as an expression (``${{ matrix.engine }}``) can be any text there."""
     name = job.get("name", job_id)
     called = job.get("uses", "")
     if called.startswith("./.github/workflows/"):
         inner = _jobs(ROOT / called.removeprefix("./"))
+        given = job.get("with", {})
         return [
             f"{name} / {c}"
             for inner_id, inner_job in inner.items()
+            if _runs_for(inner_job, given)
             for c in check_contexts(inner_id, inner_job)
         ]
     matrix = job.get("strategy", {}).get("matrix", {})
@@ -98,14 +113,39 @@ def test_every_job_has_a_time_limit(path: Path) -> None:
     assert not missing, f"add timeout-minutes to: {missing}"
 
 
-def test_every_required_check_is_a_ci_job() -> None:
+def _required() -> set[str]:
     ruleset = json.loads(RULESET.read_text("utf-8"))
-    required = {
+    return {
         check["context"]
         for rule in ruleset["rules"]
         if rule["type"] == "required_status_checks"
         for check in rule["parameters"]["required_status_checks"]
     }
+
+
+def test_every_job_a_required_job_needs_is_required_too() -> None:
+    """When a needed job fails, the job that needs it is skipped, and GitHub counts a skipped
+    required check as passed. So the needed job has to be required itself."""
+    jobs = _jobs(ROOT / ".github" / "workflows" / "ci.yml")
+    contexts = {job_id: set(check_contexts(job_id, job)) for job_id, job in jobs.items()}
+    required = _required()
+
+    def is_required(context: str) -> bool:  # an expression stands for each of its values
+        return any(_reports(context, check) for check in required)
+
+    missing = {
+        context
+        for job_id, job in jobs.items()
+        if any(is_required(c) for c in contexts[job_id])
+        for needed in job.get("needs", [])
+        for context in contexts[needed]
+        if not is_required(context)
+    }
+    assert not missing, f"add to tools/github/main-ruleset.json: {sorted(missing)}"
+
+
+def test_every_required_check_is_a_ci_job() -> None:
+    required = _required()
     produced = {
         context
         for path in WORKFLOWS
@@ -138,3 +178,8 @@ def test_reusable_workflow_checks_are_named_after_the_caller() -> None:
     contexts = check_contexts("engines-win-x64", caller)
     assert any(_reports(c, "win-x64 engines / llama cpu") for c in contexts)
     assert not any(_reports(c, "macos-arm64 engines / llama cpu") for c in contexts)
+    # The one-job build runs only for a caller that asks for it (macOS); the matrix only without.
+    assert "win-x64 engines / all" not in contexts
+    one_job = {**caller, "name": "macos-arm64 engines", "with": {"one_job": True}}
+    assert "macos-arm64 engines / all" in check_contexts("engines-macos-arm64", one_job)
+    assert not any("matrix" in c for c in check_contexts("engines-macos-arm64", one_job))

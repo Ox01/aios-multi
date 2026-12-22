@@ -76,7 +76,7 @@ reviewed set of SigmaHQ rules, each finding naming the rule's author). `arbaz07`
   as the rules' licence asks of messages based on a match; the model gets the rule's title and
   author, not its link.
 - **Words.** The backend sends codes; the UI words them (`features/network-security/view.ts`),
-  with the folders' names and what each check looks for in `lib/platform.ts`. No finding calls
+  with the folders' names and what each check looks for in `lib/platform/`. No finding calls
   anything an attack or a threat: a check matched something ordinary programs rarely do.
 
 **Consequences.**

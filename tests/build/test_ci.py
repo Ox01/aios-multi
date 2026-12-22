@@ -20,7 +20,7 @@ CI = (WORKFLOWS / "ci.yml").read_text("utf-8")
 TARGET_WORKFLOWS = CI + (WORKFLOWS / "macos.yml").read_text("utf-8")
 RULESET = json.loads((ROOT / "tools" / "github" / "main-ruleset.json").read_text("utf-8"))
 JOB = re.compile(
-    r"^  [\w-]+:\n    name: (\S+) (engines|package)\n    (?:needs: .*\n    )?(?:if: .*\n    )?uses: (\S+)",
+    r"^  [\w-]+:(?: +#.*)?\n    name: (\S+) (engines|package)\n    (?:needs: .*\n    )?(?:if: .*\n    )?uses: (\S+)",
     re.M,
 )
 

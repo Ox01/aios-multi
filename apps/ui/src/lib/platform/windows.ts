@@ -30,10 +30,12 @@ export const WINDOWS: PlatformText = {
     securityApp: "Windows Security",
     firewallPage: "Firewall & network protection",
     networks: { domain: "Domain network", private: "Private network", public: "Public network" },
-    taskManager: "Task Manager",
-    taskManagerKeys: "Ctrl+Shift+Esc",
+    findProgram: (file) => [
+      `Open Task Manager (Ctrl+Shift+Esc), find ${file} under Details, right-click it and choose Open file location.`,
+      "Right-click the file, choose Properties, and look on the Digital Signatures and Details tabs for a publisher you recognise.",
+      "Look in Settings › Apps › Installed apps for something installed recently. If you did not mean to install it, remove it there.",
+    ],
     fileExplorer: "File Explorer",
-    installedApps: "Settings › Apps › Installed apps",
     remoteDesktop: "Remote Desktop",
     remoteDesktopPage: "Settings › System › Remote Desktop",
     fileSharing: "File and printer sharing",
@@ -90,4 +92,5 @@ export const WINDOWS: PlatformText = {
       },
     },
   },
+  manualUpdate: null,
 };

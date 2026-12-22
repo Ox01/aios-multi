@@ -1574,7 +1574,7 @@ export const MediaSaved = z.object({ path: z.string(), size_bytes: z.number().in
 export type MediaSaved = z.infer<typeof MediaSaved>;
 
 /* ------------------------------------------------------------------ bridge */
-/** The argument Electron main gives the preload with the platform id (`--aios-platform=macos`). */
+/** The argument Electron main gives the preload with the platform id (`--aios-platform=linux`). */
 export const PLATFORM_ARG = "--aios-platform=";
 
 export interface AiosBridge {

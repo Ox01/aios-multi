@@ -6,6 +6,9 @@ import type { DesktopPlatform } from "./types.js";
 export const windows: DesktopPlatform = {
   id: "windows",
   shipped: true,
+  updates: true,
+  keyStoreUnavailable:
+    "AIOS keeps its keys in Windows Credential Manager, and it could not be reached. Sign out of Windows and in again, then try again.",
 
   backendCommand({ packaged, resourcesPath, repoRoot }) {
     if (packaged) {
@@ -46,7 +49,6 @@ export const windows: DesktopPlatform = {
     return null; // Electron's default folder is not the AIOS data folder here
   },
 
-  autoUpdate: true,
 
   applicationMenu() {
     return null; // Electron's default menu, as before

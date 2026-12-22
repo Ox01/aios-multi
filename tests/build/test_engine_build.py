@@ -37,7 +37,15 @@ WINDOWS_TAIL = [
     "-DCMAKE_CXX_FLAGS=-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
 ]
 # Linux and macOS: libraries are found next to the program (rpath), not in the build folder.
-LINUX_RPATH = ["-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON", "-DCMAKE_INSTALL_RPATH=$ORIGIN"]
+# Linux (the .deb, B12): run-time CPU selection as on Windows, unversioned libraries found next
+# to the program.
+LINUX_TAIL = [
+    "-DGGML_BACKEND_DL=ON",
+    "-DGGML_CPU_ALL_VARIANTS=ON",
+    "-DCMAKE_PLATFORM_NO_VERSIONED_SONAME=ON",
+    "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
+    "-DCMAKE_INSTALL_RPATH=$ORIGIN",
+]
 MACOS_TAIL = [
     "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
     "-DCMAKE_INSTALL_RPATH=@loader_path",
@@ -73,8 +81,8 @@ WHISPER = [
         ("llama", "win-x64", "vulkan", [*LLAMA, *WINDOWS_TAIL, "-DGGML_VULKAN=ON"]),
         ("whisper", "win-x64", "cpu", WHISPER + WINDOWS_TAIL),
         ("whisper", "win-x64", "vulkan", [*WHISPER, *WINDOWS_TAIL, "-DGGML_VULKAN=ON"]),
-        ("llama", "linux-x64", "cpu", LLAMA + LINUX_RPATH),
-        ("whisper", "linux-x64", "cpu", WHISPER + LINUX_RPATH),
+        ("llama", "linux-x64", "cpu", LLAMA + LINUX_TAIL),
+        ("whisper", "linux-x64", "cpu", WHISPER + LINUX_TAIL),
         ("llama", "macos-arm64", "cpu", [*LLAMA, *MACOS_TAIL, "-DGGML_METAL=OFF"]),
         (
             "llama",
@@ -97,6 +105,23 @@ def test_cmake_flags_are_unchanged(
         engines.ENGINES[engine], engines.targets.by_id(target), SRC, variant
     )
     assert flags == expected
+
+
+def test_the_linux_vulkan_build_finds_the_pinned_sdks_loader(
+    engines: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pinned Linux SDK keeps its loader where CMake's FindVulkan does not look, so the build
+    names it (B12); without an SDK the flag is left out and CMake looks for itself."""
+    target = engines.targets.by_id("linux-x64")
+    monkeypatch.delenv("VULKAN_SDK", raising=False)
+    without = engines.cmake_flags(engines.ENGINES["llama"], target, SRC, "vulkan")
+    assert without == [*LLAMA, *LINUX_TAIL, "-DGGML_VULKAN=ON"]
+    loader = tmp_path / "lib" / "VulkanLoader" / "lib" / "libvulkan.so"
+    loader.parent.mkdir(parents=True)
+    loader.write_bytes(b"")
+    monkeypatch.setenv("VULKAN_SDK", str(tmp_path))
+    flags = engines.cmake_flags(engines.ENGINES["llama"], target, SRC, "vulkan")
+    assert flags == [*LLAMA, *LINUX_TAIL, f"-DVulkan_LIBRARY={loader}", "-DGGML_VULKAN=ON"]
 
 
 def test_a_variant_without_build_support_is_refused(engines: ModuleType) -> None:

@@ -87,8 +87,8 @@ def test_only_an_installed_app_with_the_marker_is_a_test_build(
     exe.parent.mkdir(parents=True)
     exe.write_bytes(b"")
     monkeypatch.setattr(config.sys, "executable", str(exe))
-    assert config._test_build() is False  # from source: never
+    assert config.is_test_build() is False  # from source: never
     monkeypatch.setattr(config.sys, "frozen", True, raising=False)
-    assert config._test_build() is False  # installed, no marker
+    assert config.is_test_build() is False  # installed, no marker
     (tmp_path / "resources" / config.TEST_BUILD_MARKER).write_text("test build")
-    assert config._test_build() is True
+    assert config.is_test_build() is True

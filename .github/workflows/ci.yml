@@ -1,15 +1,23 @@
-# CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0022, build/targets.json).
+# CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0022, build/targets.json):
+# Windows and Linux here (AIOS for Linux Requirements v1.0), macOS in macos.yml.
 #   lint + unit tests on Linux AND Windows   (B-02 step one; M-23: never Windows-only Python)
 #   macOS: macos.yml (only with the ci:macos label on a pull request)
 #   per target, engines.yml: llama-server and whisper-server from pinned source + patch, engine
 #     and voice engine tests (D-03, ADR 0016)
 #   per target, package.yml: backend + evidence writer build and smoke test (B-03 / AC-23,
-#     D-01 / AC-10), and the installer where the target has packaging (B-02 step two)
+#     D-01 / AC-10), and the installer (B-02 step two; Linux: the .deb, P1 to P4)
+#   the .deb installed on clean Ubuntu 24.04 and 26.04 (deb-install: P2, P3, P7, T1, T13, T14)
 #   dependency scan                          (B-05)
 #   workflow files and shell scripts linted  (actionlint, ShellCheck)
 #   a failed nightly run opens or updates one issue (nightly-alert)
 # Every job has a time limit and every action is pinned to a commit (tests/security/test_ci_workflows.py);
 # Dependabot proposes action updates (.github/dependabot.yml).
+# Everything that ships for Linux is built on the pinned ubuntu-24.04 runner (build/targets.json),
+# never ubuntu-latest: a program built on a newer system does not start on an older one (P4).
+# The Ubuntu releases AIOS supports are named, never ubuntu-latest: py-unit, ts-unit and e2e run on
+# each, and deb-install installs on each. When ubuntu-latest moves to a new LTS nothing here changes;
+# a release is added or dropped here, in deb-install's images and in tools/github/main-ruleset.json
+# only when the Linux requirements add or drop it.
 # A red run blocks the merge once `main` has a ruleset requiring these checks
 # (docs/github-setup.md, tools/github/main-ruleset.json). Signing happens only in release.yml.
 name: ci
@@ -58,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]          # macOS: macos.yml
+        os: [ubuntu-24.04, ubuntu-26.04, windows-latest]   # the supported Ubuntu releases, named; macOS: macos.yml
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -81,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]          # macOS: macos.yml
+        os: [ubuntu-24.04, ubuntu-26.04, windows-latest]   # the supported Ubuntu releases, named; macOS: macos.yml
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -95,7 +103,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]          # macOS: macos.yml
+        os: [ubuntu-24.04, ubuntu-26.04, windows-latest]   # the supported Ubuntu releases, named; macOS: macos.yml
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -112,12 +120,10 @@ jobs:
     uses: ./.github/workflows/engines.yml
     with: { target: win-x64 }
 
-  engines-linux-x64:
+  engines-linux-x64:                             # B12: shipped in the .deb, built on 24.04 (P4)
     name: linux-x64 engines
     uses: ./.github/workflows/engines.yml
-    with:
-      target: linux-x64
-      variants: '["cpu"]'                        # CI engine tests only; the Vulkan build comes with the Linux port
+    with: { target: linux-x64 }
 
   package-win-x64:
     name: win-x64 package
@@ -125,13 +131,28 @@ jobs:
     uses: ./.github/workflows/package.yml
     with: { target: win-x64 }
 
-  package-linux-x64:
+  package-linux-x64:                             # P1 to P4: backend, writer and the .deb, on 24.04
     name: linux-x64 package
-    needs: [py-unit]
+    needs: [py-lint, py-unit, ts-lint, ts-unit, e2e, engines-linux-x64]
     uses: ./.github/workflows/package.yml
-    with:
-      target: linux-x64
-      package: false                             # backend build and smoke test only, until Linux has packaging
+    with: { target: linux-x64 }
+
+  deb-install:                                   # T1, P2, P3, P7, T13 on clean 24.04 and 26.04
+    timeout-minutes: 30
+    needs: [package-linux-x64]
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "ubuntu:26.04"]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: aios-linux-x64-unsigned
+          path: dist
+      - run: tools/ci/deb_install_check.sh dist/apps/desktop/release/aios_*_amd64.deb
 
   # Packages made on one OS open on another (ADR 0022): each OS makes a backup and a Project
   # Package (services/backend/tests/test_cross_os.py), then each opens the others'. macOS joins in
@@ -140,7 +161,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]   # the Linux build floor (P4), named
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -161,7 +182,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -225,7 +246,7 @@ jobs:
           shellcheck "${scripts[@]}"
 
   nightly-alert:                                 # a failed nightly run opens one issue, or comments on it
-    needs: [py-lint, py-unit, ts-lint, ts-unit, e2e, engines-win-x64, engines-linux-x64, package-win-x64, package-linux-x64, cross-os-make, cross-os, audit, workflow-lint]
+    needs: [py-lint, py-unit, ts-lint, ts-unit, e2e, engines-win-x64, engines-linux-x64, package-win-x64, package-linux-x64, deb-install, cross-os-make, cross-os, audit, workflow-lint]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5

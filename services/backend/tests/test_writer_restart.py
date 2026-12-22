@@ -124,20 +124,20 @@ def test_stop_ends_the_current_writer() -> None:
 def test_ipc_40_the_installed_writer_also_gets_what_the_key_store_needs(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The writer reads its signing key from the OS key store, so its environment is the engines'
-    private one (IPC-32) plus the platform's ``keystore_env`` (macOS: the real HOME, through
-    which the login keychain is found). Without it the writer started but found no key."""
+    """The writer reads its signing key from the OS key store, so its environment is the one the
+    platform gives a child that reads the key store (``child_env(..., key_store=True)``: macOS,
+    the real HOME, through which the login keychain is found; Linux, the session bus). Without
+    it the writer started but found no key."""
     resources = tmp_path / "resources"
     (resources / "backend").mkdir(parents=True)
     (resources / "evidence-writer").mkdir()
     (resources / "evidence-writer" / writer_process.EXE).write_bytes(b"")
 
     class Platform:
-        def child_env(self, bin_dir: Path, temp_dir: Path) -> dict[str, str]:
-            return {"PATH": str(bin_dir), "HOME": str(temp_dir)}
-
-        def keystore_env(self) -> dict[str, str]:
-            return {"HOME": "/Users/someone"}
+        def child_env(
+            self, bin_dir: Path, temp_dir: Path, *, key_store: bool = False
+        ) -> dict[str, str]:
+            return {"PATH": str(bin_dir), "HOME": "/Users/someone" if key_store else str(temp_dir)}
 
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(resources / "backend" / "backend"))

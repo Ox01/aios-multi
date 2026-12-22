@@ -151,7 +151,14 @@ Implemented once in `aios_common.asgi_auth.LoopbackTokenMiddleware`, before rout
   a private folder under the data folder. No `APPDATA`, `PROGRAMDATA` or `LLAMA_*`
   variables: llama-server reads options from `LLAMA_ARG_*` variables and from `config.ini`
   under `%APPDATA%` and `%PROGRAMDATA%`. Reference: `minimal_env()` in
-  `tests/engine/test_engine.py`. This is the Windows environment; other OSes: section 16.
+  `tests/engine/test_engine.py`. This is the Windows environment; Linux below; macOS: section 16.
+  **Linux** (ADR 0019, awaiting the security review): exactly `PATH` and `LD_LIBRARY_PATH` = the
+  engine's own folder, and `HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `TMPDIR` = a private
+  folder under the data folder. Never `LLAMA_*`, a proxy variable, the session bus or the
+  person's home. The evidence writer gets the same list plus `DBUS_SESSION_BUS_ADDRESS`, because it
+  reads its signing seed from the login keyring itself. The backend itself gets only `HOME`,
+  `XDG_DATA_HOME` (when set), `DBUS_SESSION_BUS_ADDRESS`, and `HTTPS_PROXY` / `NO_PROXY` (when
+  set) from Electron main.
 - **IPC-33** llama-server prints no READY line. The backend polls the engine's `GET /health`
   until it answers 200 (503 = still loading) and reports the engine state in its own `/health`
   (`engine`: `not_started` → `starting` → `ok`, or `failed`). The renderer never sees the
@@ -206,16 +213,28 @@ Implemented once in `aios_common.asgi_auth.LoopbackTokenMiddleware`, before rout
 
 - **IPC-50** The **backend owns the Job Object**: it creates one Windows Job Object with
   `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and assigns the evidence writer and every llama-server
-  to it, so they die with the backend however the backend ends. Other OSes: section 16; this
-  rule must hold there before that OS ships.
+  to it, so they die with the backend however the backend ends. Linux below; macOS: section 16,
+  where this rule must hold before macOS ships.
+  **Linux** (ADR 0019, awaiting the security review): every child is started through
+  `/usr/bin/setpriv --pdeathsig KILL --`, so the kernel sends it SIGKILL when the backend ends,
+  however it ends. Because the signal follows the thread that started the child, every child is
+  started from one thread that lives as long as the backend; `preexec_fn` is never used. On an
+  orderly shutdown the backend still stops each child it started.
 - **IPC-51** Electron main stops the backend when the app quits. The backend also exits when
   its parent process is gone, so a crashed Electron main cannot leave it running.
 - **IPC-52** At start-up the backend ends llama-server processes left over from a crash
   (orphan clean-up, MVP 11.1 step 5). On close it stops the engine and the writer writes a
   shutdown checkpoint.
+  **Linux**: a left-over engine is one under this installation's engine folder whose parent is
+  gone, is PID 1, or is the process that adopts orphans in a desktop session (the user's
+  `systemd`, matched by name and user).
 - **IPC-53** Every child gets its own stdin pipe, written and closed by its parent; handles
   are not inherited further (`close_fds`, the default on Windows). The backend closes its own
   stdin right after the handshake.
+  **Linux**: the same, with `close_fds` (Python's default on POSIX). Secrets never appear in a
+  command line or an environment, which Linux shows under `/proc/<pid>/cmdline` and `environ`;
+  `setpriv`'s arguments carry none. Electron main starts the backend in its own process group and
+  ends that group when the app quits.
 
 ## 10 Renderer ↔ main
 
@@ -271,6 +290,7 @@ tests close the rule; the rule is binding from the freeze regardless.
 | IPC-35 to IPC-38 voice engine | `tests/voice/test_whisper_server.py` (key over stdin, every route 401 without it, no `/load`, page, static files or CORS, loopback only, key not in argv/env/disk/output, transcribed text not in the output, no key no start; CPU build on Linux and Windows, Vulkan build on Windows); `services/backend/tests/test_voice.py` (process manager states, GPU fallback, idle stop, pinned model file, real dictation of the sample) | proven |
 | IPC-40, IPC-41, IPC-42 evidence writer | writer start-up, auth and API tests (F-01) | pending F-01 |
 | IPC-50 to IPC-53 lifetime | IPC-50: `test_engine_launcher.py::test_ipc_50_closing_the_job_kills_its_processes`, `test_engine_lifetime.py::test_ac_09_no_engine_remains_after_the_backend_is_killed` (Windows CI, real engine, backend hard-killed), `test_engine_answers.py::test_engine_stops_with_the_backend`. IPC-51: `test_startup.py::test_ipc_51_backend_exits_when_its_parent_is_gone`. IPC-52: `test_engine_orphans.py` (incl. `test_ac_09_real_orphan_left_by_a_crash_is_killed`, Windows CI), `test_engine_manager.py::test_shutdown_stops_the_engine`. IPC-53: `test_engine_lifetime.py` (engine stdin closed), `handshake.read_handshake` closes the backend's stdin; writer pipe (F-01) | IPC-50 to IPC-52 proven; IPC-53 engine side proven, writer pending F-01. Manual AC-09 run on the clean Windows 11 VM (2026-11-05, installed CI build of 6898871): engine gone after ending backend.exe, after ending the app, and after 5 min idle (memory released, next question restarted it); a hand-made orphan was ended at the next app start |
+| Linux wording of IPC-32, IPC-50, IPC-52, IPC-53 (ADR 0019) | `packages/py/aios-common/tests/test_platforms.py` (`test_b5_linux_child_environment_is_exactly_the_list`, `test_b6_linux_children_start_through_setpriv`, `test_b6_every_child_starts_from_the_same_long_lived_thread`, `test_t11_a_child_dies_with_the_process_that_started_it`, `test_b6_linux_job_kills_its_children_on_close`, `test_b7_linux_orphans_are_adopted_by_init_or_the_users_systemd`); `services/backend/tests/test_engine_orphans.py::test_t11_real_orphan_left_by_a_crash_is_killed_on_linux`; `apps/desktop/tests/unit/platform.test.ts` (b8: backend environment and process group) | written; awaiting the security review and the T lines on the Linux test machines |
 | IPC-60 renderer sandbox | `apps/desktop/tests/security/csp.test.ts` ("ac-10 renderer hardening"); eslint renderer rules (`packages/ts/config`) | proven |
 | IPC-61, IPC-62 bridge and main | IPC handler tests (C-02); security suite (L-01, AC-11) | pending C-02, L-01 |
 
@@ -319,22 +339,25 @@ new version.
 
 The rules above hold on every OS AIOS ships for. Where a rule names a Windows mechanism, this is
 how each OS meets it. macOS and Linux do not ship yet (`build/targets.json`); a row marked
-**pending** must be met before that OS ships, and nothing here changes what Windows does.
+**pending** must be met before that OS ships, and nothing here changes what Windows does. The Linux
+column is the Linux port (ADR 0019), which waits for its security review.
 
 | Rule | Windows (`win-x64`, shipped) | macOS (`macos-arm64`) | Linux (`linux-x64`) |
 | --- | --- | --- | --- |
 | Program names | `backend.exe`, `evidence-writer.exe`, `llama-server.exe`, `whisper-server.exe` | no suffix | no suffix |
-| Section 4 step 1: backend environment | `SystemRoot`, `LOCALAPPDATA` | `HOME`, `TMPDIR` | pending (Linux port) |
+| Section 4 step 1: backend environment | `SystemRoot`, `LOCALAPPDATA` | `HOME`, `TMPDIR` | `HOME`, `XDG_DATA_HOME` (when set), `DBUS_SESSION_BUS_ADDRESS`, `HTTPS_PROXY` / `NO_PROXY` (when set) |
 | IPC-14 exclusive port | `SO_EXCLUSIVEADDRUSE` | no reuse option is set (no `SO_REUSEADDR` or `SO_REUSEPORT`), so no other socket can bind the same address and port while it is in use | as macOS |
-| IPC-32 engine environment | `SystemRoot`, `PATH` = own folder + System32, private `TEMP`/`TMP` | `PATH` = own folder + `/usr/bin:/bin`; `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` = a private folder; libraries found next to the program (rpath), never through `DYLD_*` | as macOS, with `$ORIGIN` and no `LD_*` |
-| IPC-40 evidence writer environment | as IPC-32 (Credential Manager needs nothing more) | as IPC-32, but `HOME` is the user's real home folder: the login keychain, which holds the writer's signing key, is found through it (`Platform.keystore_env`) | pending (Linux port: Secret Service) |
-| IPC-50 children die with the backend | Job Object with kill-on-close | **pending** (ADR 0022, D1): children stop when the backend stops normally; after the backend is killed outright they are ended at the next start (IPC-52) | **pending**, as macOS |
-| IPC-51 the backend stops with the app | `taskkill /T` stops the backend's process tree | the backend runs in its own process group; SIGTERM, then SIGKILL after a grace period, to the whole group | as macOS |
-| IPC-52 orphan clean-up | an orphan's parent is gone | an orphan is re-parented to launchd (pid 1) | re-parented to init (pid 1) or a session subreaper: pending (Linux port) |
+| IPC-32 engine environment | `SystemRoot`, `PATH` = own folder + System32, private `TEMP`/`TMP` | `PATH` = own folder + `/usr/bin:/bin`; `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` = a private folder; libraries found next to the program (rpath), never through `DYLD_*` | exactly `PATH` and `LD_LIBRARY_PATH` = own folder; `HOME`, `TMPDIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` = a private folder; libraries also found next to the program (`$ORIGIN`) |
+| IPC-40 evidence writer environment | as IPC-32 (Credential Manager needs nothing more) | as IPC-32, but `HOME` is the user's real home folder: the login keychain, which holds the writer's signing key, is found through it (`Platform.child_env(..., key_store=True)`) | as IPC-32, plus `DBUS_SESSION_BUS_ADDRESS`: the login keyring (Secret Service) is reached through the session bus |
+| IPC-50 children die with the backend | Job Object with kill-on-close | **pending** (ADR 0022, D1): children stop when the backend stops normally; after the backend is killed outright they are ended at the next start (IPC-52) | every child is started through `setpriv --pdeathsig KILL` from one long-lived thread, so the kernel kills it when the backend ends, however it ends (section 8) |
+| IPC-51 the backend stops with the app | `taskkill /T` stops the backend's process tree | the backend runs in its own process group; SIGTERM, then SIGKILL after a grace period, to the whole group | the backend runs in its own process group; SIGKILL to the whole group (the children also die by IPC-50) |
+| IPC-52 orphan clean-up | an orphan's parent is gone | an orphan is re-parented to launchd (pid 1) | re-parented to init (pid 1) or to the user's systemd, a session subreaper (`Platform.is_orphan_parent`) |
 | IPC-53 handles not inherited | `close_fds` (default) | `close_fds` (default) | `close_fds` (default) |
 
 Proven so far on macOS and Linux: the POSIX child environment
 (`packages/py/aios-common/tests/test_platforms.py::test_posix_children_get_a_private_minimal_environment`),
 the process-group stop (`apps/desktop/tests/unit/posix.test.ts`), the engine and voice engine
-tests of section 12 on the Linux CPU builds (CI `linux-x64 engines`) and on the macOS builds
-(CI `macos-arm64 engines`, not yet a required check).
+tests of section 12 on the Linux builds (CI `linux-x64 engines`) and on the macOS builds
+(CI `macos-arm64 engines`, not yet a required check). On Linux also the children dying with a
+killed backend and the orphan rule (`services/backend/tests/test_engine_orphans.py`, in CI
+`linux-x64 engines`).

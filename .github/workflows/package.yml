@@ -4,9 +4,10 @@
 #   backend + evidence writer build and start (B-03 / AC-23; D-01 / AC-10 on a shipped target)
 #   installer as an artefact (B-02 step two), with its SBOM (B-05)
 #   sign: the target's signing method from build/targets.json (Windows: Azure Artifact Signing,
-#     A-01), every program and the installer, and a check that nothing is left unsigned. Needs the
-#     caller's secrets (secrets: inherit); without them signing fails, so an unsigned release cannot
-#     be made by accident.
+#     A-01, every program and the installer, and a check that nothing is left unsigned; Linux: a
+#     SHA-256 file and a detached GPG signature of the .deb, P5). Needs the caller's secrets
+#     (secrets: inherit); without them signing fails, so an unsigned release cannot be made by
+#     accident. Only a shipped target is signed: a test build is never released.
 name: package
 
 on:
@@ -43,6 +44,8 @@ jobs:
         run: python3 build/targets.py --github "${{ inputs.target }}" >> "$GITHUB_OUTPUT"
       - if: inputs.sign && steps.t.outputs.sign == ''
         run: echo "${{ inputs.target }} has no signing method in build/targets.json" && exit 1
+      - if: inputs.sign && steps.t.outputs.shipped != 'true'
+        run: echo "${{ inputs.target }} does not ship yet, so its build is a test build, which is never signed or released" && exit 1
 
   package:
     needs: target
@@ -52,8 +55,22 @@ jobs:
     env:
       AIOS_TARGET: ${{ inputs.target }}
       AZURE_SIGNING: ${{ inputs.sign && needs.target.outputs.sign == 'azure' }}
+      GPG_SIGNING: ${{ inputs.sign && needs.target.outputs.sign == 'gpg' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - if: env.GPG_SIGNING == 'true'
+        name: Fail early without the signing key (P5)
+        env:
+          AIOS_GPG_PRIVATE_KEY: ${{ secrets.AIOS_GPG_PRIVATE_KEY }}
+          AIOS_GPG_PASSPHRASE: ${{ secrets.AIOS_GPG_PASSPHRASE }}
+        run: test -n "$AIOS_GPG_PRIVATE_KEY" && test -n "$AIOS_GPG_PASSPHRASE"
+      - if: env.GPG_SIGNING == 'true'
+        name: No placeholder in the package's Maintainer and Vendor (apt show aios)
+        run: |
+          if grep -nE '^\s+(maintainer|vendor):.*PLACEHOLDER' build/platforms/linux/electron-builder.mjs; then
+            echo "::error::build/platforms/linux/electron-builder.mjs: set the real maintainer and vendor (docs/linux-release-checklist.md, 3.1)"
+            exit 1
+          fi
       - uses: ./.github/actions/setup
         with: { node: "${{ inputs.package }}" }
       - if: inputs.package
@@ -113,6 +130,23 @@ jobs:
       - if: env.AZURE_SIGNING == 'true'
         name: Fail on any unsigned PE file
         run: powershell -File build/platforms/windows/signing/verify-signatures.ps1 apps/desktop/release
+      - if: env.GPG_SIGNING == 'true'
+        name: Checksum and detached signature (P5)
+        working-directory: apps/desktop/release
+        env:
+          AIOS_GPG_PRIVATE_KEY: ${{ secrets.AIOS_GPG_PRIVATE_KEY }}
+          AIOS_GPG_PASSPHRASE: ${{ secrets.AIOS_GPG_PASSPHRASE }}
+        run: |
+          deb=$(ls aios_*_amd64.deb)
+          sha256sum "$deb" > "$deb.sha256"
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s' "$AIOS_GPG_PRIVATE_KEY" | gpg --batch --import
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign \
+            --output "$deb.asc" "$deb" <<< "$AIOS_GPG_PASSPHRASE"
+          gpg --batch --verify "$deb.asc" "$deb"
+          sha256sum -c "$deb.sha256"
+          rm -rf "$GNUPGHOME"
       - if: inputs.package && runner.os == 'macOS'
         name: The app's ad-hoc signature is valid (build/platforms/macos/adhoc-sign.mjs)
         shell: bash
@@ -136,7 +170,9 @@ jobs:
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
-            apps/desktop/release/*.tar.gz
+            apps/desktop/release/*.deb
+            apps/desktop/release/*.deb.sha256
+            apps/desktop/release/*.deb.asc
             apps/desktop/release/*.blockmap
             apps/desktop/release/*.yml
             build/out/backend/

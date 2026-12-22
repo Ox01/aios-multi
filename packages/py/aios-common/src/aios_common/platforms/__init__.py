@@ -1,8 +1,8 @@
 """Everything in the Python code that depends on the operating system, behind one interface.
 
-AIOS ships for Windows only. Other code asks ``current()`` for paths, hardware and the expected
-key store, and never checks the OS itself (a test enforces this). Adding an OS later means one
-new module here plus its entry in ``_BY_SYS_PLATFORM`` (docs/platforms.md).
+Other code asks ``current()`` for paths, hardware, the expected key store and how to start a
+child program, and never checks the OS itself (a test enforces this). Each OS is one package
+here plus its entry in ``_BY_SYS_PLATFORM`` (docs/platforms.md).
 """
 
 import sys
@@ -10,6 +10,7 @@ from functools import cache
 
 from aios_common.platforms.base import ChildJob, Hardware, Platform, UnsupportedPlatform
 from aios_common.platforms.generic import GenericPlatform
+from aios_common.platforms.linux import LinuxPlatform
 from aios_common.platforms.macos import MacOSPlatform
 from aios_common.platforms.posix import PosixPlatform
 from aios_common.platforms.windows import WindowsPlatform
@@ -18,6 +19,7 @@ __all__ = [
     "ChildJob",
     "GenericPlatform",
     "Hardware",
+    "LinuxPlatform",
     "MacOSPlatform",
     "Platform",
     "PosixPlatform",
@@ -28,18 +30,23 @@ __all__ = [
     "require_shipped",
 ]
 
-# sys.platform -> implementation. Add "linux" here when that port exists.
-_BY_SYS_PLATFORM: dict[str, type[Platform]] = {"win32": WindowsPlatform, "darwin": MacOSPlatform}
+# sys.platform -> implementation.
+_BY_SYS_PLATFORM: dict[str, type[Platform]] = {
+    "win32": WindowsPlatform,
+    "darwin": MacOSPlatform,
+    "linux": LinuxPlatform,
+}
 _BY_ID: dict[str, type[Platform]] = {
     "windows": WindowsPlatform,
     "macos": MacOSPlatform,
+    "linux": LinuxPlatform,
     "generic": GenericPlatform,
 }
 
 
 @cache
 def current() -> Platform:
-    """The platform this process runs on; the development fallback on an unshipped OS."""
+    """The platform this process runs on; the development fallback on an OS with no port."""
     return _BY_SYS_PLATFORM.get(sys.platform, GenericPlatform)()
 
 

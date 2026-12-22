@@ -14,6 +14,11 @@ const dataDir = () => path.join(os.homedir(), "Library", "Application Support", 
 export const macos: DesktopPlatform = {
   id: "macos",
   shipped: false,
+  // No signed update feed until macOS builds are signed and notarised (ADR 0022, D2): no update
+  // check runs and the feed is never contacted.
+  updates: false,
+  keyStoreUnavailable:
+    "AIOS keeps its keys in your login keychain. The keychain is locked or could not be reached. Unlock it and try again.",
 
   backendCommand({ packaged, resourcesPath, repoRoot }) {
     if (packaged) {
@@ -46,9 +51,6 @@ export const macos: DesktopPlatform = {
   userDataDir() {
     return path.join(dataDir(), "electron");
   },
-
-  // No signed update feed until macOS builds are signed and notarised (ADR 0022, D2).
-  autoUpdate: false,
 
   // A Mac app always has a menu: the app, editing (copy and paste need it) and the window. No View
   // menu, so no developer tools.

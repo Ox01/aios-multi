@@ -40,10 +40,12 @@ the installer and checked like an import on first start ([build/platforms/window
 `pnpm test:e2e` runs the whole chain against a real backend. The
 app shell (sidebar, project header) lives in `apps/ui/src/app/`.
 
-AIOS ships for Windows. macOS (Apple silicon) and Linux are being ported from the same repository:
-everything OS-specific sits behind one platform layer per language (Python, Electron main, UI
-wording) and one build folder per OS (`build/platforms/<os>/`), and every build tool works per
-build target (`build/targets.json`); see [docs/platforms.md](docs/platforms.md) and
+AIOS ships for Windows. A Linux build for Ubuntu 24.04 and 26.04 (one `.deb`, `pnpm package:linux`)
+is written and waits for its security review before it ships ([ADR 0019](docs/adr/0019-linux-port.md),
+[tester guide](docs/pilot-guide/linux.md)). macOS (Apple silicon) is being ported from the same
+repository. Everything OS-specific sits behind one platform layer per language (Python, Electron
+main, UI wording) and one build folder per OS (`build/platforms/<os>/`), and every build tool
+works per build target (`build/targets.json`); see [docs/platforms.md](docs/platforms.md) and
 [ADR 0022](docs/adr/0022-build-targets.md).
 
 ## Getting started

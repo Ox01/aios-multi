@@ -15,6 +15,10 @@ runs:
     - if: runner.os == 'Linux'
       shell: bash
       run: sudo apt-get update && sudo apt-get install -y ninja-build
+    - if: runner.os == 'Linux' && inputs.variant == 'vulkan'
+      name: Vulkan SDK (version pinned in the engine manifest, as on Windows)
+      shell: bash
+      run: tools/ci/vulkan_sdk_linux.sh build/engines/${{ inputs.engine }}/manifest.json
     - if: runner.os == 'macOS'                     # cmake and the Xcode tools come with the runner
       shell: bash
       run: brew install ninja

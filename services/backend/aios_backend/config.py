@@ -126,7 +126,7 @@ def _voice_root() -> Path:
 TEST_BUILD_MARKER = "test-build.txt"
 
 
-def _test_build() -> bool:
+def is_test_build() -> bool:
     """The installed app is a test build: the marker sits in its resources folder, next to
     ``backend/`` (backend is ``<resources>/backend/backend[.exe]``). Never true from source."""
     if not getattr(sys, "frozen", False):
@@ -135,8 +135,10 @@ def _test_build() -> bool:
 
 
 def _models_dir() -> Path:
-    """Installed: where the platform keeps the installed app's models (Windows: next to the
-    program, in the install folder the user chose). From source: the per-user data folder."""
+    """Installed: where the platform keeps models (B10). Windows: ``<install folder>/models``,
+    next to the program on the drive the user chose in the installer. macOS and Linux:
+    ``models`` in the data folder (the app bundle and /opt cannot be written to). From source:
+    the per-user data folder."""
     if getattr(sys, "frozen", False):
         return platforms.current().installed_models_dir(Path(sys.executable))
     return paths.models_dir()
@@ -230,7 +232,7 @@ def load(profile: Profile | str | None = None) -> Settings:
 
     if chosen is Profile.DESKTOP:
         # Shipped OSes only; a test build of a port may also start (ADR 0022).
-        platforms.require_shipped(test_build=_test_build())
+        platforms.require_shipped(test_build=is_test_build())
         paths.ensure_dirs()
         return with_company(
             Settings(

@@ -1,14 +1,35 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PLATFORM_TEXT, platform, selectPlatform } from ".";
+import { PLATFORM_TEXT, platform, platformText, selectPlatform } from ".";
 
 afterEach(() => {
   selectPlatform("windows");
 });
 
 describe("platform wording", () => {
-  it("has wording for Windows and macOS; Windows until the OS is chosen", () => {
-    expect(Object.keys(PLATFORM_TEXT)).toEqual(["windows", "macos"]);
-    expect(platform.id).toBe("windows");
+  it("has wording for Windows, macOS and Linux; Windows until the OS is chosen (B9)", () => {
+    expect(Object.keys(PLATFORM_TEXT)).toEqual(["windows", "macos", "linux"]);
+    expect(platform.id).toBe("windows"); // tests run without Electron
+    expect(platformText("linux").keyStore).toBe("your login keyring");
+    expect(platformText("windows").keyStore).toBe("Windows Credential Manager");
+    expect(platformText(undefined).id).toBe("windows"); // browser preview
+    expect(platformText("generic").id).toBe("windows");
+  });
+
+  it("the steps to find a program name each OS's own tools, with the file in the first step", () => {
+    const windows = PLATFORM_TEXT.windows!.network.findProgram("evil.exe").join(" ");
+    const linux = PLATFORM_TEXT.linux!.network.findProgram("evil").join(" ");
+    const mac = PLATFORM_TEXT.macos!.network.findProgram("evil").join(" ");
+    expect(windows).toMatch(/Task Manager.*evil\.exe/);
+    expect(linux).toMatch(/System Monitor.*evil/);
+    expect(mac).toMatch(/Activity Monitor.*evil/);
+    for (const other of [linux, mac])
+      expect(other).not.toMatch(/Task Manager|Digital Signatures|Open file location|File Explorer|Windows/);
+  });
+
+  it("only Windows updates itself (P6; macOS until its builds are signed, ADR 0022 D2)", () => {
+    expect(PLATFORM_TEXT.windows!.manualUpdate).toBeNull();
+    expect(PLATFORM_TEXT.linux!.manualUpdate).toMatch(/\.deb/);
+    expect(PLATFORM_TEXT.macos!.manualUpdate).toMatch(/AIOS\.dmg/);
   });
 
   it("every folder sits under the data root, with the OS's own separator", () => {

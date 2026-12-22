@@ -72,7 +72,8 @@ export async function createMainWindow(): Promise<BrowserWindow> {
     webPreferences: {
       ...RENDERER_PREFERENCES,
       preload: path.join(import.meta.dirname, "../preload/index.cjs"),
-      // The platform id for the UI's wording, known before its modules load (window.aios.platform).
+      // The platform id for the UI's wording (B9), known before its modules load
+      // (window.aios.platform in the renderer).
       additionalArguments: [`${PLATFORM_ARG}${currentPlatform().id}`],
     },
   });

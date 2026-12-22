@@ -97,7 +97,7 @@ F11 waits for the skills sandbox.
   was tried, from where, the name the other computer gave itself, and whether the name typed is an
   account here. Nothing about files is kept (ADR 0021: counts only, for three folders).
 - **Words.** The backend sends codes and data; the UI words them (`features/network-security/`),
-  and Windows' names are in `lib/platform.ts`. The model gets a burst's count and length, not when
+  and Windows' names are in `lib/platform/`. The model gets a burst's count and length, not when
   it was.
 
 **Consequences.**

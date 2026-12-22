@@ -1,14 +1,25 @@
 # Signed release build (B-04, B-05, B-06). Runs when a version tag is pushed: git tag v0.1.0 && git push origin v0.1.0
 #
 # The same build as CI (ADR 0022): engines.yml builds and tests the engines, package.yml builds and
-# smoke-tests the backend and packages the app, here with signing on. Only the shipped target
-# (win-x64) is released.
+# smoke-tests the backend and packages the app, here with signing on (the method build/targets.json
+# names for the target). One draft GitHub release per tag; each target only adds its files to it.
 #
-# Signing uses Azure Artifact Signing (A-01). Repository secrets (Settings > Secrets and variables > Actions):
-#   AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AIOS_SIGN_ENDPOINT, AIOS_SIGN_ACCOUNT,
-#   AIOS_SIGN_PROFILE, and optionally AIOS_FEED_UPLOAD_CMD (B-06).
-# GitHub masks secrets in logs; the scripts print only file names. Without the secrets sign.ps1 fails,
-# so an unsigned release cannot be produced by accident.
+# Windows (win-x64, shipped) is signed with Azure Artifact Signing (A-01). Repository secrets
+# (Settings > Secrets and variables > Actions): AZURE_TENANT_ID, AZURE_CLIENT_ID,
+# AZURE_CLIENT_SECRET, AIOS_SIGN_ENDPOINT, AIOS_SIGN_ACCOUNT, AIOS_SIGN_PROFILE, and optionally
+# AIOS_FEED_UPLOAD_CMD (B-06).
+#
+# Linux (linux-x64, the .deb, AIOS for Linux Requirements v1.0, P5, P11): the package, a SHA-256
+# file and a detached GPG signature. The key holder is named by management; its public key is on
+# the website. Secrets: AIOS_GPG_PRIVATE_KEY (ASCII-armoured secret key), AIOS_GPG_PASSPHRASE; only
+# the steps that check for them and sign with them see them. No Linux package leaves the team before
+# the security review of the Linux rules (B14). The Linux jobs are skipped unless the repository
+# variable AIOS_LINUX_RELEASE is 'true' (docs/linux-release-checklist.md, 2.3), so Windows releases
+# stay green until Linux is set up.
+#
+# GitHub masks secrets in logs; the scripts print only file names. Without the secrets signing
+# fails, so an unsigned release cannot be produced by accident. A release that is already published
+# is never changed: a re-run adds files only to a draft.
 name: release
 
 on:
@@ -20,24 +31,40 @@ permissions:
   contents: read
 
 jobs:
-  engines:
+  draft-release:                                 # one draft per tag: the builds only add files to it
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the draft GitHub release (kept if a re-run finds it)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+              --title "AIOS $GITHUB_REF_NAME" --notes "Signed build. SBOM attached."
+
+  engines-win-x64:
     name: win-x64 engines
     uses: ./.github/workflows/engines.yml
     with: { target: win-x64 }
 
-  package:
+  package-win-x64:
     name: win-x64 package
-    needs: engines
+    needs: engines-win-x64
     uses: ./.github/workflows/package.yml
     with: { target: win-x64, sign: true }
     secrets: inherit
 
-  publish:
-    needs: package
+  publish-win-x64:
+    needs: [draft-release, package-win-x64]
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
-      contents: write          # create the draft GitHub release
+      contents: write          # add the files to the draft GitHub release
     env:
       AIOS_TARGET: win-x64     # build/targets.json: read by the update feed
     steps:
@@ -50,11 +77,46 @@ jobs:
         run: node tools/release/publish-update-feed.mjs apps/desktop/release
         env:
           AIOS_FEED_UPLOAD_CMD: ${{ secrets.AIOS_FEED_UPLOAD_CMD }}
-      - name: Draft GitHub release (keeps installer + SBOM beyond artefact retention)
+      - name: Add installer + SBOM to the draft release (kept beyond artefact retention)
         if: startsWith(github.ref, 'refs/tags/')
-        shell: pwsh
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @(Get-ChildItem apps/desktop/release/*.exe) + @(Get-Item apps/desktop/release/latest.yml) + @(Get-Item build/out/sbom/aios-sbom.cdx.json)
-          gh release create "$env:GITHUB_REF_NAME" --draft --title "AIOS $env:GITHUB_REF_NAME" --notes "Signed build. SBOM attached." @($files.FullName)
+          bash tools/release/assert-draft.sh "$GITHUB_REF_NAME"
+          gh release upload "$GITHUB_REF_NAME" apps/desktop/release/*.exe apps/desktop/release/latest.yml \
+            build/out/sbom/aios-sbom.cdx.json --clobber
+
+  engines-linux-x64:
+    name: linux-x64 engines
+    if: vars.AIOS_LINUX_RELEASE == 'true'
+    uses: ./.github/workflows/engines.yml
+    with: { target: linux-x64 }
+
+  package-linux-x64:
+    name: linux-x64 package
+    needs: engines-linux-x64
+    uses: ./.github/workflows/package.yml
+    with: { target: linux-x64, sign: true }
+    secrets: inherit
+
+  publish-linux-x64:
+    needs: [draft-release, package-linux-x64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write          # add the files to the draft GitHub release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with: { name: aios-linux-x64-signed, path: . }
+      - name: Add package, checksum, signature and SBOM to the draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash tools/release/assert-draft.sh "$GITHUB_REF_NAME"
+          cp build/out/sbom/aios-sbom.cdx.json build/out/sbom/aios-linux-sbom.cdx.json
+          files=(apps/desktop/release/aios_*_amd64.deb apps/desktop/release/aios_*_amd64.deb.sha256 \
+                 apps/desktop/release/aios_*_amd64.deb.asc build/out/sbom/aios-linux-sbom.cdx.json)
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber

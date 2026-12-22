@@ -7,11 +7,13 @@ const SRC = path.resolve(import.meta.dirname, "../src");
 // Folders, with their separator: src/lib/platformText.ts is not inside src/lib/platform/.
 const ALLOWED = [path.join(SRC, "lib", "platform"), path.join(SRC, "bridge", "sim")].map((d) => d + path.sep);
 const allowed = (file: string) => ALLOWED.some((dir) => file.startsWith(dir));
+// Windows, macOS and Linux words, and shortcuts (R12): they belong in lib/platform/.
 const OS_WORDING = new RegExp(
   [
     /Credential Manager|LOCALAPPDATA|BitLocker|Setup\.exe|["`]Windows|Windows (user|account|sign-in|settings|build)\b/,
-    // macOS and Linux wording, and shortcuts, belong in lib/platform/ too.
     /Keychain|FileVault|Finder\b|System Settings|Application Support|GNOME Keyring|KWallet|Secret Service|⌘|["'`]Ctrl [A-Z,\\]/,
+    /login keyring|\.local\/share|LUKS|\.deb\b|["`]Ubuntu|Ubuntu (2\d\.04|user|account|login|Settings)\b/,
+    /Task Manager|Digital Signatures|Open file location|System Monitor|App Center|Activity Monitor/,
   ]
     .map((r) => r.source)
     .join("|"),

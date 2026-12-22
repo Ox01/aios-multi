@@ -32,10 +32,12 @@ export const MACOS: PlatformText = {
     securityApp: "System Settings",
     firewallPage: "Network › Firewall",
     networks: { domain: "Managed network", private: "Private network", public: "Public network" },
-    taskManager: "Activity Monitor",
-    taskManagerKeys: "⌘Space, then type Activity Monitor",
+    findProgram: (file) => [
+      `Open Activity Monitor (press ⌘Space and type Activity Monitor), find ${file}, double-click it and choose Open Files and Ports to see where it runs from.`,
+      "Programs that come with macOS or from the App Store run from /System or /Applications and are signed by Apple or a developer you recognise. One that runs from your home folder, Downloads or /tmp deserves a closer look.",
+      "Look in Finder › Applications for something installed recently. If you did not mean to install it, move it to the Bin.",
+    ],
     fileExplorer: "Finder",
-    installedApps: "Finder › Applications",
     remoteDesktop: "Screen Sharing",
     remoteDesktopPage: "System Settings › General › Sharing",
     fileSharing: "File Sharing",
@@ -77,4 +79,7 @@ export const MACOS: PlatformText = {
       },
     },
   },
+  // No signed update feed until macOS builds are signed and notarised (ADR 0022, D2).
+  manualUpdate:
+    "This test build of AIOS for macOS does not update itself. To update, download the newer AIOS.dmg, open it and drag AIOS to Applications, replacing this one. Your projects, conversations and settings are kept.",
 };

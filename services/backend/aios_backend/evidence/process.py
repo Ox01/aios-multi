@@ -70,11 +70,12 @@ def command(settings: Settings) -> tuple[list[str], dict[str, str] | None]:
             raise WriterStartError("writer_missing")
         temp = settings.chats_db.parent.parent / "writer-tmp"
         temp.mkdir(parents=True, exist_ok=True)
-        platform = platforms.current()
-        # The writer reads its signing key from the OS key store, which may need more than the
-        # engines' environment (IPC-40; process-ipc spec section 16).
-        env = platform.child_env(exe.parent, temp) | platform.keystore_env()
-        return [str(exe), "--data-dir", data_dir, *logs], env
+        # The writer reads its signing seed from the OS key store itself, which may need more
+        # than the engines' environment (IPC-40; process-ipc spec section 16): Linux, the
+        # session bus; macOS, the real home folder.
+        return [str(exe), "--data-dir", data_dir, *logs], platforms.current().child_env(
+            exe.parent, temp, key_store=True
+        )
     profile = "desktop" if settings.profile is Profile.DESKTOP else "dev"
     return [
         sys.executable,
@@ -105,7 +106,7 @@ def start(settings: Settings, job: ChildJob) -> WriterProcess:
 def _start_once(settings: Settings, job: ChildJob) -> WriterProcess:
     argv, env = command(settings)
     token = derive(WRITER_PURPOSE)
-    proc = subprocess.Popen(  # noqa: S603 - fixed program and arguments, no shell
+    proc = platforms.current().start_child(
         argv,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,

@@ -35,6 +35,9 @@ export interface PlatformText {
   gpuBuild: EngineBuild;
   /** Network security: the OS's own names for what it reads and where its steps send a person. */
   network: NetworkText;
+  /** Null: AIOS checks for updates itself. Otherwise how a newer version is installed by hand,
+   * shown in Settings > General instead of the update check. */
+  manualUpdate: string | null;
 }
 
 export interface NetworkText {
@@ -45,10 +48,10 @@ export interface NetworkText {
   securityApp: string;
   firewallPage: string;
   networks: { domain: string; private: string; public: string };
-  taskManager: string;
-  taskManagerKeys: string;
+  /** How to find a running program's file and who made it, and how to remove what installed it:
+   * the steps of a program finding, before the advice to ask first. */
+  findProgram: (file: string) => string[];
   fileExplorer: string;
-  installedApps: string;
   remoteDesktop: string;
   remoteDesktopPage: string;
   fileSharing: string;

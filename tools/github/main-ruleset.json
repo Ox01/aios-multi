@@ -38,7 +38,11 @@
             "integration_id": 15368
           },
           {
-            "context": "py-unit (ubuntu-latest)",
+            "context": "py-unit (ubuntu-24.04)",
+            "integration_id": 15368
+          },
+          {
+            "context": "py-unit (ubuntu-26.04)",
             "integration_id": 15368
           },
           {
@@ -50,7 +54,11 @@
             "integration_id": 15368
           },
           {
-            "context": "ts-unit (ubuntu-latest)",
+            "context": "ts-unit (ubuntu-24.04)",
+            "integration_id": 15368
+          },
+          {
+            "context": "ts-unit (ubuntu-26.04)",
             "integration_id": 15368
           },
           {
@@ -58,7 +66,11 @@
             "integration_id": 15368
           },
           {
-            "context": "e2e (ubuntu-latest)",
+            "context": "e2e (ubuntu-24.04)",
+            "integration_id": 15368
+          },
+          {
+            "context": "e2e (ubuntu-26.04)",
             "integration_id": 15368
           },
           {
@@ -66,7 +78,19 @@
             "integration_id": 15368
           },
           {
+            "context": "linux-x64 engines / target",
+            "integration_id": 15368
+          },
+          {
             "context": "linux-x64 engines / llama cpu",
+            "integration_id": 15368
+          },
+          {
+            "context": "linux-x64 engines / llama vulkan",
+            "integration_id": 15368
+          },
+          {
+            "context": "win-x64 engines / target",
             "integration_id": 15368
           },
           {
@@ -78,7 +102,39 @@
             "integration_id": 15368
           },
           {
+            "context": "linux-x64 engines / whisper cpu",
+            "integration_id": 15368
+          },
+          {
+            "context": "linux-x64 engines / whisper vulkan",
+            "integration_id": 15368
+          },
+          {
+            "context": "win-x64 engines / whisper cpu",
+            "integration_id": 15368
+          },
+          {
+            "context": "win-x64 engines / whisper vulkan",
+            "integration_id": 15368
+          },
+          {
+            "context": "linux-x64 package / target",
+            "integration_id": 15368
+          },
+          {
             "context": "linux-x64 package / build",
+            "integration_id": 15368
+          },
+          {
+            "context": "deb-install (ubuntu:24.04)",
+            "integration_id": 15368
+          },
+          {
+            "context": "deb-install (ubuntu:26.04)",
+            "integration_id": 15368
+          },
+          {
+            "context": "win-x64 package / target",
             "integration_id": 15368
           },
           {

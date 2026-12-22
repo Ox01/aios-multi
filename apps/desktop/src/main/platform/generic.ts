@@ -9,6 +9,8 @@ import type { DesktopPlatform } from "./types.js";
 export const generic: DesktopPlatform = {
   id: "generic",
   shipped: false,
+  updates: false,
+  keyStoreUnavailable: "AIOS could not reach the key store of this computer.",
 
   backendCommand({ repoRoot }) {
     return {
@@ -30,8 +32,6 @@ export const generic: DesktopPlatform = {
   userDataDir() {
     return null; // Electron's default folder is not the AIOS data folder here
   },
-
-  autoUpdate: true,
 
   applicationMenu() {
     return null; // Electron's default menu, as before

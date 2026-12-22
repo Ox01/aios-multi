@@ -231,7 +231,7 @@ def load(profile: Profile | str | None = None) -> Settings:
     chosen = Profile(profile or os.environ.get(PROFILE_ENV) or Profile.DEV)
 
     if chosen is Profile.DESKTOP:
-        # Shipped OSes only; a test build of a port may also start (ADR 0022).
+        # Shipped OSes only; a test build of a port may also start (ADR 0100).
         platforms.require_shipped(test_build=is_test_build())
         paths.ensure_dirs()
         return with_company(

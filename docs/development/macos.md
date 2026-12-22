@@ -1,8 +1,8 @@
 # Developing on macOS
 
 macOS on Apple silicon is a build target (`macos-arm64` in `build/targets.json`) that is being
-ported ([ADR 0022](../adr/0022-build-targets.md)) and does not ship yet. It needs **macOS 15
-(Sequoia) or later** on an Apple silicon Mac (ADR 0022, D7); Intel Macs are not supported. Development and the tests
+ported ([ADR 0100](../adr/0100-build-targets.md)) and does not ship yet. It needs **macOS 15
+(Sequoia) or later** on an Apple silicon Mac (ADR 0100, D7); Intel Macs are not supported. Development and the tests
 run here: CI runs the Python, TypeScript and end-to-end suites on a macOS runner
 (`.github/workflows/macos.yml`: on `main`, nightly, and on pull requests labelled `ci:macos`, since
 GitHub's macOS runners are scarce). The desktop app
@@ -82,7 +82,7 @@ profiles run. The browser preview shows the macOS wording with `?platform=macos`
 
 macOS does not ship yet, so a packaged app is a **test build**: it says so at every start and
 must not be used with real data. It has no Developer ID signature while AIOS is developed (ADR
-0022, D2), only an ad-hoc one (`build/platforms/macos/adhoc-sign.mjs`, checked in CI), so it does
+0100, D2), only an ad-hoc one (`build/platforms/macos/adhoc-sign.mjs`, checked in CI), so it does
 not update itself. macOS will not open it on a version older than 15.
 
 On a Mac with the tools above:
@@ -113,7 +113,7 @@ prompt from `backend` and one from `evidence-writer`, for each key they use. Cho
 Allow** on each: that build then reads its keys without asking again.
 
 Why: every Keychain item lists the programs that may read it, and macOS names a program by its
-code signature. A test build has no Developer ID signature (ADR 0022, D2), so macOS can only
+code signature. A test build has no Developer ID signature (ADR 0100, D2), so macOS can only
 remember the exact build. Two programs read the same keys: the backend creates them, and the
 evidence writer, a separate program (SR-04), reads its signing key too. Every new build is a
 new program to macOS, so the prompts come back after each update.
@@ -129,6 +129,6 @@ AIOS data.
 ## What is not there yet
 
 - Signing and notarisation, and with them auto-update and a Keychain without password prompts:
-  not while AIOS is developed (ADR 0022, D2).
-- Engines that die with the backend when it is killed outright (ADR 0022, D1).
-- Removing data on uninstall and the offline model package next to the installer (ADR 0022, D4).
+  not while AIOS is developed (ADR 0100, D2).
+- Engines that die with the backend when it is killed outright (ADR 0100, D1).
+- Removing data on uninstall and the offline model package next to the installer (ADR 0100, D4).

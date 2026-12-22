@@ -24,19 +24,31 @@ from aios_common.platforms import MacOSPlatform, WindowsPlatform
 
 
 class FakeEngines:
-    """start_fn/probe_fn stand-ins. ``fail`` lists builds whose start fails."""
+    """start_fn/probe_fn stand-ins. ``fail`` lists builds whose start fails; the GPU build also
+    fails to start at a step size above ``gpu_step_limit``."""
 
-    def __init__(self, gpus: list[str] | None = None, fail: set[str] | None = None) -> None:
+    def __init__(
+        self,
+        gpus: list[str] | None = None,
+        fail: set[str] | None = None,
+        gpu_step_limit: int | None = None,
+    ) -> None:
         self.gpus = gpus or []
         self.fail = fail or set()
+        self.gpu_step_limit = gpu_step_limit
         self.started: list[str] = []
+        self.steps: list[int] = []
         self.probes = 0
         self.engines: list[Engine] = []
 
-    def start(self, engine_dir: Path, model: Path, temp: Path, job: ChildJob, build: str) -> Engine:
+    def start(
+        self, engine_dir: Path, model: Path, temp: Path, job: ChildJob, build: str, step: int
+    ) -> Engine:
         assert engine_dir.name == build
         self.started.append(build)
-        if build in self.fail:
+        self.steps.append(step)
+        too_big = build != "cpu" and self.gpu_step_limit is not None
+        if build in self.fail or (too_big and step > (self.gpu_step_limit or 0)):
             raise EngineError("engine_exit_on_start")
         proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
         job.assign(proc)
@@ -140,6 +152,77 @@ def test_gpu_build_is_used_when_a_gpu_is_found(tmp_path: Path) -> None:
         assert c.engine_build == "vulkan" and not c.engine_cpu_fallback
 
     run(fakes, m, body)
+
+
+def test_the_gpu_build_reads_in_the_step_size_chosen_for_the_model(tmp_path: Path) -> None:
+    """fit.step_size decides per model and computer (through aios_backend.local); the CPU build
+    gains nothing from bigger steps and keeps the default, even after a GPU failure."""
+    fakes = FakeEngines(gpus=["Vulkan0"], fail={"vulkan"})
+    asked: list[Path] = []
+
+    def step_fn(model: Path) -> int:
+        asked.append(model)
+        return 4096
+
+    m, _c = setup(tmp_path, fakes, vulkan=True, step_fn=step_fn)
+
+    async def body() -> None:
+        await m.ensure()
+
+    run(fakes, m, body)
+    assert fakes.started == ["vulkan", "vulkan", "cpu"]  # the default step is tried first
+    assert fakes.steps == [4096, 512, 512]
+    assert [p.name for p in asked] == ["Qwen3-4B-Q4_K_M.gguf"]  # asked for the GPU build only
+
+
+def test_a_gpu_start_that_fails_at_a_bigger_step_is_tried_at_the_default_step(
+    tmp_path: Path,
+) -> None:
+    """Review: the bigger step's buffers are the likeliest reason a model did not fit on the
+    card. It is tried once more on the card at 512 before the processor, and keeps 512 for the
+    session (an idle unload and restart does not try the bigger step again)."""
+    fakes = FakeEngines(gpus=["Vulkan0"], gpu_step_limit=512)
+    m, c = setup(tmp_path, fakes, vulkan=True, step_fn=lambda _model: 4096)
+
+    async def body() -> None:
+        engine = await m.ensure()
+        assert engine.build == "vulkan" and not c.engine_cpu_fallback
+        await m.unload(engine.model)  # stopped, as when unloaded while idle
+        again = await m.ensure()
+        assert again.build == "vulkan" and not c.engine_cpu_fallback
+
+    run(fakes, m, body)
+    assert list(zip(fakes.started, fakes.steps, strict=True)) == [
+        ("vulkan", 4096),
+        ("vulkan", 512),
+        ("vulkan", 512),
+    ]
+
+
+def test_a_gpu_crash_at_a_bigger_step_restarts_on_the_card_at_the_default_step(
+    tmp_path: Path,
+) -> None:
+    """A bigger step can also run out of card memory on the first long prompt, after the
+    start. The engine restarts on the card at 512; a crash at 512 goes to the processor."""
+    fakes = FakeEngines(gpus=["Vulkan0"])
+    m, c = setup(tmp_path, fakes, vulkan=True, step_fn=lambda _model: 4096)
+
+    async def body() -> None:
+        gpu = await m.ensure()
+        gpu.process.kill()
+        await until(lambda: len(fakes.started) == 2 and c.engine is ComponentState.OK)
+        assert c.engine_build == "vulkan" and not c.engine_cpu_fallback
+        assert await m.lost_gpu(gpu)  # the caller retries once, on the card at 512
+        (await m.ensure()).process.kill()
+        await until(lambda: c.engine_build == "cpu" and c.engine is ComponentState.OK)
+        assert c.engine_cpu_fallback
+
+    run(fakes, m, body)
+    assert list(zip(fakes.started, fakes.steps, strict=True)) == [
+        ("vulkan", 4096),
+        ("vulkan", 512),
+        ("cpu", 512),
+    ]
 
 
 @pytest.mark.parametrize(("gpus", "vulkan_build"), [([], True), (["Vulkan0"], False)])
@@ -485,7 +568,7 @@ def test_free_graphics_memory_is_read_only_when_it_means_something(tmp_path: Pat
 
 
 def test_metal_is_the_gpu_build_where_the_platform_names_it(tmp_path: Path) -> None:
-    # macOS (ADR 0022): the GPU build is metal/, not vulkan/; everything else is the same.
+    # macOS (ADR 0100): the GPU build is metal/, not vulkan/; everything else is the same.
     fakes = FakeEngines(gpus=["MTL0"], fail={"metal"})
     m, c = setup(tmp_path, fakes, gpu_build=Build.METAL)
     (tmp_path / "llama" / "metal").mkdir()
@@ -499,6 +582,25 @@ def test_metal_is_the_gpu_build_where_the_platform_names_it(tmp_path: Path) -> N
     run(fakes, m, body)
 
 
+def test_metal_reads_in_the_step_size_chosen_for_the_model_too(tmp_path: Path) -> None:
+    """The step size is for the platform's GPU build, whatever it is called; one that does not
+    fit is tried again at the default step, still on Metal."""
+    fakes = FakeEngines(gpus=["MTL0"], gpu_step_limit=2048)
+    m, c = setup(tmp_path, fakes, gpu_build=Build.METAL, step_fn=lambda _model: 4096)
+    (tmp_path / "llama" / "metal").mkdir()
+    (tmp_path / "llama" / "metal" / EXE).write_bytes(b"")
+
+    async def body() -> None:
+        await m.ensure()
+        assert list(zip(fakes.started, fakes.steps, strict=True)) == [
+            ("metal", 4096),
+            ("metal", 512),
+        ]
+        assert c.engine_build == "metal" and not c.engine_cpu_fallback
+
+    run(fakes, m, body)
+
+
 def test_the_gpu_build_comes_from_the_platform_layer(tmp_path: Path) -> None:
     from aios_common import platforms
 
@@ -507,7 +609,7 @@ def test_the_gpu_build_comes_from_the_platform_layer(tmp_path: Path) -> None:
 
 
 def test_devices_share_the_system_memory_where_the_platform_says_so() -> None:
-    # macOS (ADR 0022): the chip's graphics use the system memory, so its free memory must not
+    # macOS (ADR 0100): the chip's graphics use the system memory, so its free memory must not
     # be counted on top of the computer's. The platform layer says so, not the device's name.
     listing = "Available devices:\n  MTL0: Apple M2 Pro (21845 MiB, 21844 MiB free)\n"
     assert parse_devices(listing, shares_memory=True) == [Device("MTL0", 21845, 21844, True)]

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AIOS build targets (ADR 0022)",
+  "title": "AIOS build targets (ADR 0100)",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },

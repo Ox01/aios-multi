@@ -325,7 +325,6 @@ def get_hardware(
             "memory_bandwidth_gbs": hw.memory_bandwidth_gbs,
             "gpu_bandwidth_gbs": hw.gpu_bandwidth_gbs,
             "physical_cores": hw.physical_cores or None,
-            "unified_memory": hw.unified_memory,
         }
         found = _devices(engine) if devices else None
         if found is not None:  # None: a GPU engine holds memory now; keep the last reading
@@ -359,7 +358,7 @@ def get_hardware(
         recommended_entry_id=suggested.entry.id if suggested else None,
         checked_at=row.checked_at,
         memory=row.memory_label,
-        unified_memory=bool(row.unified_memory),
+        unified_memory=hardware.shares_memory(),
         models=[_fit_out(x) for x in estimates],
     )
 

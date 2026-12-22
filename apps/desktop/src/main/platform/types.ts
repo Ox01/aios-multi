@@ -32,7 +32,7 @@ export interface DesktopPlatform {
   readonly shipped: boolean;
   /** True: the app checks its signed update feed. False: no update check runs and the feed is
    * never contacted; a newer version is installed by hand (Linux, P6; macOS until its builds are
-   * signed, ADR 0022 D2). */
+   * signed, ADR 0100 D2). */
   readonly updates: boolean;
   /** The "could not start" text when the backend found the OS key store locked or missing. */
   readonly keyStoreUnavailable: string;

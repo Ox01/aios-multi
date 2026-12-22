@@ -89,7 +89,7 @@ uv run python tools/smoke_backend.py
 
 The smoke test checks that the evidence writer starts and enforces its token, and that the
 backend program starts and then refuses this OS with the platform error, as it must until Linux
-ships. There is no installer for Linux yet: the package formats are an open decision (ADR 0022,
+ships. There is no installer for Linux yet: the package formats are an open decision (ADR 0100,
 D3), so do not run `pnpm package:linux`.
 
 ## Troubleshooting

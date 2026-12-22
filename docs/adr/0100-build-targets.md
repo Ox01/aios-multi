@@ -1,6 +1,9 @@
-# ADR 0022 — Build targets: one repository for every operating system
+# ADR 0100 — Build targets: one repository for every operating system
 
 **Status:** proposed · **Date:** 2026-12-07 · **Amends:** [ADR 0013](0013-platform-layer.md)
+
+(Numbered outside the sequence, which upstream's ADRs keep filling: it was 0018, 0019 and 0022
+before, and each number was taken. It gets the next free number when it lands upstream.)
 
 **Context.** AIOS ships for Windows, and each other OS was expected to live in its own
 repository. ADR 0013 already moved all OS-specific runtime code behind three platform layers
@@ -55,8 +58,9 @@ The next platform is macOS on Apple Silicon, then Linux.
   named: the API schemas, `openapi.json`, fit calibration, voice and the UI. This is an additive
   change and is made before `contracts/local-api` is frozen. Each platform names its GPU build
   (`Platform.gpu_build`); the engine manager stops assuming `vulkan`.
-- **Unified memory.** `Hardware` gains `unified_memory`. When it is true, the fit rule treats card
-  and system memory as one budget.
+- **Unified memory.** Where the platform says every graphics device shares the system memory
+  (`Platform.gpu_shares_memory`, Apple silicon), the fit rule treats card and system memory as one
+  budget. It is a fact about the OS and chip, so it is not stored in `chats.db` (no migration).
 - **CI** runs one reusable workflow per target (engines, engine tests, backend build and smoke
   test, packaging). Lint, unit and end-to-end jobs run on every target's OS. A target joins the
   required checks when it ships.

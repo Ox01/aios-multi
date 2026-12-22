@@ -14,12 +14,18 @@ from aios_common.platforms import Hardware, current
 
 GIB = 1024**3
 
-__all__ = ["Hardware", "card", "detect", "machine"]
+__all__ = ["Hardware", "card", "detect", "machine", "shares_memory"]
 
 
 def detect(disk: Path) -> Hardware:
     """``disk``: a folder on the drive models are stored on (created if missing)."""
     return current().hardware(disk)
+
+
+def shares_memory() -> bool:
+    """This computer's graphics processor uses the system memory (Apple silicon). It is a fact
+    about the OS and chip AIOS runs on, so the platform layer says it and chats.db does not."""
+    return current().gpu_shares_memory is True
 
 
 def card(devices: list[GpuDevice]) -> tuple[int, int, bool]:
@@ -40,7 +46,7 @@ def machine(row: HardwareProfile) -> Machine:
     (Apple silicon), where the graphics processor is how the engine runs fast and its free memory
     is what the OS lets it use of the shared memory. A card the engine's GPU build did not list (no
     working driver, safe mode) has no free memory recorded, so it counts as no card too."""
-    unified = bool(row.unified_memory)
+    unified = shares_memory()
     card = row.card_integrated is False or unified
     return Machine(
         ram_gb=row.ram_gb,

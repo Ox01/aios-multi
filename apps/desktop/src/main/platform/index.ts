@@ -14,7 +14,7 @@ export type { BackendCommand, BackendLocation, DesktopPlatform } from "./types.j
 const BY_NODE_PLATFORM: Partial<Record<NodeJS.Platform, DesktopPlatform>> = { win32: windows, darwin: macos, linux };
 
 /** Shown by the installed app on an OS it does not ship for (or not yet: Linux before B14, macOS
- * outside a test build, ADR 0022). */
+ * outside a test build, ADR 0100). */
 export const UNSUPPORTED_MESSAGE =
   "This version of AIOS does not run on this operating system. AIOS runs on Windows 10 and 11.";
 

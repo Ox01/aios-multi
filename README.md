@@ -46,7 +46,7 @@ is written and waits for its security review before it ships ([ADR 0019](docs/ad
 repository. Everything OS-specific sits behind one platform layer per language (Python, Electron
 main, UI wording) and one build folder per OS (`build/platforms/<os>/`), and every build tool
 works per build target (`build/targets.json`); see [docs/platforms.md](docs/platforms.md) and
-[ADR 0022](docs/adr/0022-build-targets.md).
+[ADR 0100](docs/adr/0100-build-targets.md).
 
 ## Getting started
 

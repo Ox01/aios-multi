@@ -1,6 +1,6 @@
 import type { PlatformText } from "./types";
 
-/** macOS on Apple silicon: being ported, not shipped yet (ADR 0022). */
+/** macOS on Apple silicon: being ported, not shipped yet (ADR 0100). */
 export const MACOS: PlatformText = {
   id: "macos",
   os: "macOS",
@@ -79,7 +79,7 @@ export const MACOS: PlatformText = {
       },
     },
   },
-  // No signed update feed until macOS builds are signed and notarised (ADR 0022, D2).
+  // No signed update feed until macOS builds are signed and notarised (ADR 0100, D2).
   manualUpdate:
     "This test build of AIOS for macOS does not update itself. To update, download the newer AIOS.dmg, open it and drag AIOS to Applications, replacing this one. Your projects, conversations and settings are kept.",
 };

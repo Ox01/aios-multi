@@ -26,7 +26,7 @@ describe("platform wording", () => {
       expect(other).not.toMatch(/Task Manager|Digital Signatures|Open file location|File Explorer|Windows/);
   });
 
-  it("only Windows updates itself (P6; macOS until its builds are signed, ADR 0022 D2)", () => {
+  it("only Windows updates itself (P6; macOS until its builds are signed, ADR 0100 D2)", () => {
     expect(PLATFORM_TEXT.windows!.manualUpdate).toBeNull();
     expect(PLATFORM_TEXT.linux!.manualUpdate).toMatch(/\.deb/);
     expect(PLATFORM_TEXT.macos!.manualUpdate).toMatch(/AIOS\.dmg/);

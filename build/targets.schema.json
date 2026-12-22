@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AIOS build targets (ADR 0100)",
+  "title": "AIOS build targets (ADR 0023)",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },
@@ -14,7 +14,7 @@
   "$defs": {
     "target": {
       "type": "object",
-      "required": ["platform", "node", "py", "arch", "runner", "engines", "package", "sign", "update_feed", "shipped"],
+      "required": ["platform", "node", "py", "arch", "runner", "engines", "package", "sign", "update_feed", "shipped", "test_build"],
       "additionalProperties": false,
       "properties": {
         "platform": {
@@ -62,7 +62,11 @@
           "description": "electron-updater feed file, or null when the target has no auto-update.",
           "oneOf": [{ "type": "string", "pattern": "^latest(-[a-z]+)?\\.yml$" }, { "type": "null" }]
         },
-        "shipped": { "description": "True only for a target AIOS ships for.", "type": "boolean" }
+        "shipped": { "description": "True only for a target AIOS ships for.", "type": "boolean" },
+        "test_build": {
+          "description": "Before the target ships: true, its package starts and says it is a test build; false, its package refuses to start. Always false once it ships.",
+          "type": "boolean"
+        }
       }
     }
   }

@@ -46,13 +46,7 @@ export const DOES_NOT_DO = [
 export const CHECK_PARTS = [
   { id: 'connected', label: 'Connected programs' },
   { id: 'listening', label: 'Programs that listen' },
-  {
-    id: 'firewall',
-    // Read on each use: the OS is chosen before the first render, after this module loads.
-    get label() {
-      return platform.network.firewall
-    },
-  },
+  { id: 'firewall', label: platform.network.firewall },
   { id: 'sharing', label: 'Shared folders' },
 ] as const
 

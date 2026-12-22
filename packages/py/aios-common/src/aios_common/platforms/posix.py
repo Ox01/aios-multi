@@ -1,4 +1,4 @@
-"""What POSIX systems share (ADR 0100): how child programs are started. macOS and the
+"""What POSIX systems share (ADR 0023): how child programs are started. macOS and the
 development fallback use it; Linux has its own (``linux``: library path and session bus).
 
 A child (the engine, the evidence writer) gets an environment built from scratch (IPC-32): its

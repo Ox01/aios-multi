@@ -6,10 +6,10 @@ Pure logic, the same on every OS; the hardware comes from the platform layer and
 1. Budget. Graphics card: the free memory llama-server reports, minus the 1 GiB it keeps free
    itself (``--fit``). Built-in graphics share system memory and count as no card. System
    memory: what the OS can use, minus room for the OS, other programs and AIOS. Installed
-   memory is only for the 8 GB minimum. Unified memory (Apple silicon) is one budget: the model
-   runs fully on the graphics processor when it fits both the system memory budget and what
-   the OS lets the graphics processor use (the free memory the engine reports), otherwise
-   only on the processor. It is never split, and nothing is counted twice.
+   memory is only for the 8 GB minimum. Unified memory (Apple silicon) is one budget, so nothing
+   is counted twice: the whole model must fit the system memory budget. Of it, the graphics
+   processor may use what the OS allows (the free memory the engine reports). What fits there
+   runs on it, and the rest of the layers run on the processor.
 2. Fit. Fully on the card; split (a mixture-of-experts model moves its experts to system
    memory first, any other model moves whole layers); only on the processor; or it does not
    fit. System memory is only needed for what is not on the card.

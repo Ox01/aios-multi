@@ -1,4 +1,4 @@
-// How the desktop app is packaged, for one build target (ADR 0100).
+// How the desktop app is packaged, for one build target (ADR 0023).
 //
 // The target is AIOS_TARGET (set by build/package.py), or this machine's. This file holds what
 // every target ships; build/platforms/<os>/electron-builder.mjs adds the OS's own resources,
@@ -47,8 +47,8 @@ export default {
     // AIOS's own licence and notice (Apache-2.0)
     { from: "../../LICENSE", to: "LICENSE.txt" },
     { from: "../../NOTICE", to: "NOTICE.txt" },
-    // A target that does not ship yet makes a test build, which may start on that OS.
-    ...(target.shipped ? [] : [{ from: "../../build/platforms/test-build.txt", to: "test-build.txt" }]),
+    // Lets the app start before its OS ships, as a marked test build (build/targets.json).
+    ...(!target.test_build ? [] : [{ from: "../../build/platforms/test-build.txt", to: "test-build.txt" }]),
   ],
   ...Object.fromEntries(Object.entries(part).filter(([key]) => key !== "extraResources")),
   publish: {

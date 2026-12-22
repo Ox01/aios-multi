@@ -1,6 +1,6 @@
 {
   "$schema": "./targets.schema.json",
-  "_readme": "ADR 0100: what AIOS can be built for. A target is an OS plus an architecture. Every build tool takes --target <id> (default: this machine). shipped must match the Python and Electron platform layers (tests/build/test_targets.py, apps/desktop/tests/unit/targets.test.ts). The SQLCipher pin for each target is in build/sqlcipher/pin.json.",
+  "_readme": "ADR 0023: what AIOS can be built for. A target is an OS plus an architecture. Every build tool takes --target <id> (default: this machine). shipped must match the Python and Electron platform layers (tests/build/test_targets.py, apps/desktop/tests/unit/targets.test.ts). The SQLCipher pin for each target is in build/sqlcipher/pin.json.",
   "win-x64": {
     "platform": "windows",
     "node": "win32",
@@ -11,7 +11,8 @@
     "package": ["nsis"],
     "sign": "azure",
     "update_feed": "latest.yml",
-    "shipped": true
+    "shipped": true,
+    "test_build": false
   },
   "macos-arm64": {
     "platform": "macos",
@@ -23,7 +24,8 @@
     "package": ["dmg", "zip"],
     "sign": null,
     "update_feed": null,
-    "shipped": false
+    "shipped": false,
+    "test_build": true
   },
   "linux-x64": {
     "platform": "linux",
@@ -35,6 +37,7 @@
     "package": ["deb"],
     "sign": "gpg",
     "update_feed": null,
-    "shipped": false
+    "shipped": false,
+    "test_build": false
   }
 }

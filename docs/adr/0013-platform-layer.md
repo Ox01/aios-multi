@@ -1,6 +1,6 @@
 # ADR 0013 — Windows only, behind a platform layer
 
-**Status:** accepted, build inputs amended by [ADR 0100](0100-build-targets.md) · **Date:** 2026-11-05
+**Status:** accepted, build inputs amended by [ADR 0023](0023-build-targets.md) · **Date:** 2026-11-05
 
 **Context.** AIOS ships for Windows. Windows details were spread through the code:
 
@@ -36,4 +36,4 @@ real Python process running. Windows' venv `python.exe` starts it as a child.
 - A port follows the checklist in `docs/platforms.md`: one new file per layer, build entries,
   CI runners and a security review. No feature code changes.
 - The installed app on an OS that does not ship says so and quits, unless it is a test build of a
-  port (ADR 0100).
+  port (ADR 0023).

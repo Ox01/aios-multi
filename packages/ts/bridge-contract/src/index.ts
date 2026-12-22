@@ -8,14 +8,6 @@
 import { z } from "zod";
 
 /* ------------------------------------------------------------------ system */
-/**
- * The operating system the app runs on, as Electron main's platform layer names it (the same ids as
- * the Python layer and build/targets.json). "generic" is the development fallback on an OS AIOS does
- * not ship for.
- */
-export const PlatformId = z.enum(["windows", "macos", "linux", "generic"]);
-export type PlatformId = z.infer<typeof PlatformId>;
-
 const ComponentState = z.enum(["not_started", "starting", "ok", "degraded", "failed"]);
 
 /** Engine builds (build/targets.json): CPU everywhere; the GPU build is Vulkan, or Metal on macOS. */
@@ -1800,12 +1792,10 @@ export const PLATFORM_ARG = "--aios-platform=";
 
 export interface AiosBridge {
   /** The platform id of this installation, the same as the desktop and Python platform layers
-   * ("windows", "macos", "linux"). The UI picks its OS wording with it before any of its modules
-   * load. Absent in the browser preview. */
+   * ("windows", "macos", "linux"). The UI picks its OS wording with it. Absent in the browser
+   * preview. */
   readonly platform?: string;
   system: {
-    /** The OS the app runs on (Electron main answers; no backend call). Chooses the OS wording. */
-    platform(): Promise<PlatformId>;
     health(): Promise<Health>;
     status(): Promise<SystemStatus>;
     info(): Promise<SystemInfo>;

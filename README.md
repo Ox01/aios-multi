@@ -46,7 +46,7 @@ is written and waits for its security review before it ships ([ADR 0019](docs/ad
 repository. Everything OS-specific sits behind one platform layer per language (Python, Electron
 main, UI wording) and one build folder per OS (`build/platforms/<os>/`), and every build tool
 works per build target (`build/targets.json`); see [docs/platforms.md](docs/platforms.md) and
-[ADR 0100](docs/adr/0100-build-targets.md).
+[ADR 0023](docs/adr/0023-build-targets.md).
 
 ## Getting started
 
@@ -55,7 +55,7 @@ Set up your machine, then run the app, with the guide for your OS:
 | OS | Guide | What works there today |
 | --- | --- | --- |
 | Windows 10 and 11 | [docs/development/windows.md](docs/development/windows.md) | Everything: development, tests, installer (`pnpm package:win`) |
-| Linux | [docs/development/linux.md](docs/development/linux.md) | Development, tests (the CI runs here) and a test-build `.deb` for Ubuntu (`pnpm package:linux`) |
+| Linux | [docs/development/linux.md](docs/development/linux.md) | Development, tests (the CI runs here) and the `.deb` for Ubuntu (`pnpm package:linux`), which refuses to start until its security review |
 | macOS 15 or later (Apple silicon) | [docs/development/macos.md](docs/development/macos.md) | Development, tests (CI runs them on macOS) and a test-build DMG (`pnpm package:mac`) |
 
 The same tools everywhere: Git, Node.js **22** (`.nvmrc`; Node 23+ breaks Electron's install),

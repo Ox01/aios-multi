@@ -1,4 +1,4 @@
-# CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0100, build/targets.json):
+# CI for the AIOS desktop app (B-02, B-05), per build target (ADR 0023, build/targets.json):
 # Windows and Linux here (AIOS for Linux Requirements v1.0), macOS in macos.yml.
 #   lint + unit tests on Linux AND Windows   (B-02 step one; M-23: never Windows-only Python)
 #   macOS: macos.yml (only with the ci:macos label on a pull request)
@@ -154,7 +154,7 @@ jobs:
           path: dist
       - run: tools/ci/deb_install_check.sh dist/apps/desktop/release/aios_*_amd64.deb
 
-  # Packages made on one OS open on another (ADR 0100): each OS makes a backup and a Project
+  # Packages made on one OS open on another (ADR 0023): each OS makes a backup and a Project
   # Package (services/backend/tests/test_cross_os.py), then each opens the others'. macOS joins in
   # macos.yml.
   cross-os-make:

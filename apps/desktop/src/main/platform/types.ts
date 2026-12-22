@@ -1,5 +1,4 @@
 import type { ChildProcess } from "node:child_process";
-import type { PlatformId } from "@aios/bridge-contract";
 import type { MenuItemConstructorOptions } from "electron";
 
 /** How main starts the backend: program, arguments and the (minimal) environment it gets. */
@@ -27,12 +26,12 @@ export interface BackendLocation {
  */
 export interface DesktopPlatform {
   /** Same ids as the Python platform layer and build/targets.json. */
-  readonly id: PlatformId;
+  readonly id: string;
   /** True only for an OS AIOS ships for. The installed app refuses to start on any other. */
   readonly shipped: boolean;
   /** True: the app checks its signed update feed. False: no update check runs and the feed is
    * never contacted; a newer version is installed by hand (Linux, P6; macOS until its builds are
-   * signed, ADR 0100 D2). */
+   * signed, ADR 0023 D2). */
   readonly updates: boolean;
   /** The "could not start" text when the backend found the OS key store locked or missing. */
   readonly keyStoreUnavailable: string;

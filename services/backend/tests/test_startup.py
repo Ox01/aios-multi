@@ -286,7 +286,7 @@ def test_r3_backend_stops_with_its_own_code_when_the_key_store_is_unavailable(
 def test_a_test_build_of_a_port_gets_past_the_platform_check(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """ADR 0100: on an OS that does not ship yet, the installed backend stops at once with the
+    """ADR 0023: on an OS that does not ship yet, the installed backend stops at once with the
     platform error, unless it is a test build of the port, which goes on to the key store."""
     from aios_backend import __main__ as backend_main
     from aios_common import keystore

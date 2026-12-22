@@ -1,4 +1,4 @@
-"""macOS build settings (ADR 0100): what the shared build tools need to know about macOS.
+"""macOS build settings (ADR 0023): what the shared build tools need to know about macOS.
 
 Loaded by path through ``targets.platform_settings(target)`` (``build/`` is not a package).
 macOS does not ship yet: its packaged test build is what the smoke test starts
@@ -19,7 +19,7 @@ EXE_SUFFIX = ""
 #: The packaged app's resources folder, under apps/desktop/release.
 PACKAGED_RESOURCES = "mac*/AIOS.app/Contents/Resources"
 
-#: Oldest macOS the engines run on: AIOS's minimum, macOS 15 Sequoia (ADR 0100, D7). Without it
+#: Oldest macOS the engines run on: AIOS's minimum, macOS 15 Sequoia (ADR 0023, D7). Without it
 #: they would require the build machine's macOS. electron-builder.mjs asks the same of the app.
 DEPLOYMENT_TARGET = "15.0"
 
@@ -69,7 +69,7 @@ def smoke_session(programs: list[Path]) -> Iterator[tuple[dict[str, str], Path]]
 
     The signing seed is made here, readable by ``programs``. The backend and the writer are two
     programs without a Developer ID, so the writer reading a key the backend made asks the person
-    (ADR 0100, D2), and nobody answers on CI.
+    (ADR 0023, D2), and nobody answers on CI.
     """
     if os.environ.get("CI") != "true":
         raise SystemExit("this test uses the real home folder and Keychain: CI machines only")

@@ -161,8 +161,9 @@ def test_every_required_check_is_a_ci_job() -> None:
     )
 
 
-def test_nightly_alert_waits_for_every_ci_job() -> None:
-    jobs = _jobs(ROOT / ".github" / "workflows" / "ci.yml")
+@pytest.mark.parametrize("workflow", ["ci.yml", "macos.yml"])
+def test_nightly_alert_waits_for_every_ci_job(workflow: str) -> None:
+    jobs = _jobs(ROOT / ".github" / "workflows" / workflow)
     others = set(jobs) - {"nightly-alert"}
     assert set(jobs["nightly-alert"]["needs"]) == others
 

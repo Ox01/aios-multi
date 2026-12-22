@@ -1,5 +1,5 @@
 How AIOS is built and packaged for Ubuntu Desktop 24.04 and 26.04 LTS, x86_64 (one `.deb`; AIOS
-for Linux Requirements v1.0, ADR 0019). Merged into the shared build by ADR 0100's layout.
+for Linux Requirements v1.0, ADR 0019). Merged into the shared build by ADR 0023's layout.
 
 | File | What it does |
 | --- | --- |

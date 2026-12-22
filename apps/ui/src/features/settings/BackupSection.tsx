@@ -27,8 +27,7 @@ const WORST: Array<{ situation: string; outcome: string; tone: DotTone }> = [
   { situation: 'You lose the key and this computer.', outcome: 'The backup cannot be opened.', tone: 'deny' },
 ]
 
-/** Read while rendering: the OS is chosen before the first render, after modules load. */
-const dataRoot = () => platform.folders.root
+const DATA_ROOT = platform.folders.root
 
 const PATHS: Array<{ path: string; purpose: string }> = [
   { path: 'data/chats.db', purpose: 'Projects, conversations, messages and summaries. Encrypted with SQLCipher.' },
@@ -290,12 +289,12 @@ export function BackupSection() {
           title="Where your AIOS data is kept"
           description={
             <>
-              Everything is under <PathValue value={dataRoot()} /> on this computer.
+              Everything is under <PathValue value={DATA_ROOT} /> on this computer.
             </>
           }
         >
           <SettingPanel>
-            <Ledger cols="grid-cols-[minmax(160px,34%)_1fr]" rows={PATHS.map((p) => ({ rawKey: true, k: <PathValue value={osPath(p.path)} copyValue={dataRoot() + osPath(p.path)} />, v: <span className="text-ink-soft">{p.purpose}</span> }))} />
+            <Ledger cols="grid-cols-[minmax(160px,34%)_1fr]" rows={PATHS.map((p) => ({ rawKey: true, k: <PathValue value={osPath(p.path)} copyValue={DATA_ROOT + osPath(p.path)} />, v: <span className="text-ink-soft">{p.purpose}</span> }))} />
           </SettingPanel>
         </SettingGroup>
         <SettingGroup title="Encryption">

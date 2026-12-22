@@ -20,7 +20,7 @@ async function until(cond: () => boolean, timeoutMs = 5_000): Promise<void> {
   }
 }
 
-describe.skipIf(process.platform === "win32")("POSIX process group stop (ADR 0100)", () => {
+describe.skipIf(process.platform === "win32")("POSIX process group stop (ADR 0023)", () => {
   it("stops the backend and every process it started", async () => {
     const { stopProcessGroup } = await import("../../src/main/platform/posix.js");
     // A parent that starts a child of its own, like the dev launcher's python starting the backend.
@@ -66,14 +66,5 @@ describe.skipIf(process.platform === "win32")("POSIX process group stop (ADR 010
     const done = spawn("true", [], { detached: true });
     await new Promise((r) => done.once("exit", r));
     await expect(stopProcessGroup(done)).resolves.toBeUndefined();
-  });
-});
-
-describe("system.platform", () => {
-  it("answers from the platform layer without the backend", async () => {
-    const { systemHandlers } = await import("../../src/main/ipc/system.js");
-    const { currentPlatform } = await import("../../src/main/platform/index.js");
-    const backend = {} as never; // never touched
-    expect(await systemHandlers["system.platform"]!(backend)).toBe(currentPlatform().id);
   });
 });

@@ -1,4 +1,4 @@
-# Reusable: build and test llama-server and whisper-server for one build target (ADR 0100).
+# Reusable: build and test llama-server and whisper-server for one build target (ADR 0023).
 # Called by ci.yml once per target. Runner and variants come from build/targets.json.
 #   llama-server from pinned source + patch, engine tests (D-03)
 #   whisper-server from pinned source + patch, voice engine tests (ADR 0016)
@@ -111,7 +111,7 @@ jobs:
           AIOS_WHISPER_SAMPLE: ${{ env.OUT }}/whisper-work/src/samples/jfk.wav
         run: uv run pytest -v tests/voice
       - name: Backend -> whisper-server end to end (dictation of the sample)
-        # As before this change: on Linux only; Windows runs the voice engine tests above.
+        # Linux here, macOS in the `all` job below; Windows runs the voice engine tests above.
         if: matrix.engine == 'whisper' && matrix.variant == 'cpu' && needs.target.outputs.platform == 'linux'
         env:
           AIOS_WHISPER_SERVER: ${{ env.OUT }}/whisper/cpu/whisper-server${{ env.EXE }}
@@ -192,7 +192,7 @@ jobs:
           done
           exit $rc
       - name: Backend -> whisper-server end to end (dictation of the sample)
-        if: (success() || failure()) && needs.target.outputs.platform == 'linux'
+        if: success() || failure()
         env:
           AIOS_WHISPER_SERVER: ${{ env.OUT }}/whisper/cpu/whisper-server${{ env.EXE }}
           AIOS_WHISPER_MODEL: ${{ runner.temp }}/whisper.bin

@@ -6,7 +6,7 @@ import type { DesktopPlatform } from "./types.js";
  * from the .deb into /opt/AIOS; data in ~/.local/share/aios (or $XDG_DATA_HOME/aios).
  *
  * `shipped` stays false until the security review of the Linux rules (B14): until then the
- * installed app starts only as a test build (ADR 0100), and says so.
+ * installed app refuses to start on Linux.
  */
 
 /** B8: the backend gets only these from the person's environment, nothing else. */

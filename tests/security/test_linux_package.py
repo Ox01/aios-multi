@@ -1,7 +1,7 @@
 """The Linux .deb keeps the Linux rules (AIOS for Linux Requirements v1.0, P1 to P3, P7, P9, R9).
 
 Read from the files that build the package (build/platforms/linux/, merged into
-apps/desktop/electron-builder.config.mjs; ADR 0100), so a change that breaks a rule fails here
+apps/desktop/electron-builder.config.mjs; ADR 0023), so a change that breaks a rule fails here
 before a package is built. The test machines prove the installed result (T1, T2, T13).
 """
 

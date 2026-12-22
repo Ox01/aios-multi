@@ -46,7 +46,7 @@ OS_SPECIFIC = re.compile(
 def test_only_windows_ships() -> None:
     assert WindowsPlatform.shipped is True
     assert GenericPlatform.shipped is False
-    assert MacOSPlatform.shipped is False  # being ported (ADR 0100)
+    assert MacOSPlatform.shipped is False  # being ported (ADR 0023)
     # B14: Linux ships only after the security review of the Linux rules.
     assert LinuxPlatform.shipped is False
     assert platforms.require_shipped(WindowsPlatform()).id == "windows"

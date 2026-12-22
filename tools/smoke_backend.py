@@ -1,4 +1,4 @@
-"""Smoke-test the built backend and evidence writer for one build target (ADR 0100).
+"""Smoke-test the built backend and evidence writer for one build target (ADR 0023).
 
     uv run python tools/smoke_backend.py [--target win-x64]   # default: this machine's target
     uv run python tools/smoke_backend.py --packaged   # the test build in apps/desktop/release
@@ -17,8 +17,8 @@ Run after PyInstaller has built ``build/out/backend`` and ``build/out/evidence-w
   must read the handshake and then refuse with the platform error and no READY line. Reaching
   that point proves the bundle imports and starts.
 
-With ``--packaged``, on a target that does not ship: the packaged app is a test build
-(build/platforms/test-build.txt), which does start. The same checks as a shipped backend, run on
+With ``--packaged``, on a target whose packages are test builds (``test_build`` in
+build/targets.json): the packaged app does start (build/platforms/test-build.txt). The same checks as a shipped backend, run on
 the files a tester installs, and two more: every bundled engine program runs, and creating the
 store gets a signed record from the evidence writer, which needs the key store of both programs
 (on a Mac the writer once started, reported healthy and could not sign). ``smoke_session`` in the
@@ -306,8 +306,8 @@ def main() -> int:
     suffix = settings.EXE_SUFFIX
 
     if args.packaged:
-        if target.shipped:
-            raise SystemExit(f"{target.id} ships: --packaged is for a test build")
+        if not target.test_build:
+            raise SystemExit(f"{target.id} makes no test build (build/targets.json)")
         if args.packaged is True:
             found = sorted(RELEASE.glob(settings.PACKAGED_RESOURCES))
             if len(found) != 1:

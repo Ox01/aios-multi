@@ -1,14 +1,14 @@
 # Reusable: build the backend for one build target, smoke-test it, and package the app when the
-# target has packaging (ADR 0100). Called by ci.yml (unsigned) and release.yml (signed) once per
+# target has packaging (ADR 0023). Called by ci.yml (unsigned) and release.yml (signed) once per
 # target; uses the engines its engines.yml run uploaded.
 #   backend + evidence writer build and start (B-03 / AC-23; D-01 / AC-10 on a shipped target)
 #   installer as an artefact (B-02 step two), with its SBOM (B-05)
-#   on a target that does not ship: the packaged test build started, engines and activity log too
+#   a test build (build/targets.json, test_build): the packaged app's programs started, activity log signed
 #   sign: the target's signing method from build/targets.json (Windows: Azure Artifact Signing,
 #     A-01, every program and the installer, and a check that nothing is left unsigned; Linux: a
 #     SHA-256 file and a detached GPG signature of the .deb, P5). Needs the caller's secrets
 #     (secrets: inherit); without them signing fails, so an unsigned release cannot be made by
-#     accident. Only a shipped target is signed: a test build is never released.
+#     accident. Only a shipped target is signed and released.
 name: package
 
 on:
@@ -39,7 +39,7 @@ jobs:
     outputs:
       runner: ${{ steps.t.outputs.runner }}
       sign: ${{ steps.t.outputs.sign }}
-      shipped: ${{ steps.t.outputs.shipped }}
+      test_build: ${{ steps.t.outputs.test_build }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - id: t
@@ -47,7 +47,7 @@ jobs:
       - if: inputs.sign && steps.t.outputs.sign == ''
         run: echo "${{ inputs.target }} has no signing method in build/targets.json" && exit 1
       - if: inputs.sign && steps.t.outputs.shipped != 'true'
-        run: echo "${{ inputs.target }} does not ship yet, so its build is a test build, which is never signed or released" && exit 1
+        run: echo "${{ inputs.target }} does not ship yet, so its packages are never signed or released" && exit 1
 
   package:
     needs: target
@@ -153,12 +153,9 @@ jobs:
         name: The app's ad-hoc signature is valid (build/platforms/macos/adhoc-sign.mjs)
         shell: bash
         run: for app in apps/desktop/release/mac*/*.app; do codesign --verify --deep --strict --verbose=2 "$app"; done
-      # A target that does not ship makes a test build. Start what a tester would install: its
-      # backend, evidence writer and engines, with a throw-away key store. Before the upload, so a
-      # package that does not start is never handed out.
-      - if: inputs.package && needs.target.outputs.shipped != 'true' && runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-keyring dbus libglib2.0-bin
-      - if: inputs.package && needs.target.outputs.shipped != 'true'
+      # Start what a tester would install: its backend, evidence writer and engines, with a
+      # throw-away key store. Before the upload, so a package that does not start is never handed out.
+      - if: inputs.package && needs.target.outputs.test_build == 'true'
         name: The packaged test build starts and signs its activity log
         run: uv run python tools/smoke_backend.py --target ${{ inputs.target }} --packaged
       - if: inputs.package && runner.os == 'Windows'

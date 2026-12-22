@@ -14,6 +14,7 @@ import { Ledger, PanelNote, PathValue, SettingGroup, SettingPanel, SettingRow } 
 import { Advanced, DrawnCheck, StatusRow } from './shared'
 import { platform } from '@/lib/platform'
 
+const LOG_FOLDER = platform.folders.logs
 
 const APP: Record<Health['backend'], { tone: DotTone; pulse?: boolean; status: string; detail?: string }> = {
   ok: { tone: 'green', status: 'Running' },
@@ -182,7 +183,7 @@ export function TroubleshootingSection() {
           <SettingPanel>
             <Ledger
               rows={[
-                { k: 'Log folder', v: <PathValue value={platform.folders.logs} /> },
+                { k: 'Log folder', v: <PathValue value={LOG_FOLDER} /> },
                 { k: 'Retention', v: '14 days or 20 MB, whichever comes first' },
                 { k: 'Contents', v: 'Operations, errors and timings. Never message content, prompts or keys.' },
                 { k: 'Diagnostic file', v: 'A zip of the log folder and nothing more.' },

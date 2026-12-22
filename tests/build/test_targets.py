@@ -1,4 +1,4 @@
-"""Build targets (ADR 0100): build/targets.json is valid and agrees with the platform layers.
+"""Build targets (ADR 0023): build/targets.json is valid and agrees with the platform layers.
 
 A target marked shipped must be one the Python platform layer ships for, and the other way
 round; the Electron side is checked by apps/desktop/tests/unit/targets.test.ts. Every shipped
@@ -71,6 +71,15 @@ def test_shipped_matches_the_python_platform_layer(targets: ModuleType) -> None:
         if chosen is not platforms.GenericPlatform:  # the OS has its own layer
             assert chosen.id == t.platform, t.id
             assert chosen.gpu_build == t.engines.gpu, t.id  # the folder the backend looks in
+
+
+def test_a_shipped_target_is_not_a_test_build(targets: ModuleType) -> None:
+    """Linux refuses to start until its security review (B14); macOS starts as a test build."""
+    assert not [t.id for t in targets.load().values() if t.shipped and t.test_build]
+    assert {t.id: t.test_build for t in targets.load().values() if not t.shipped} == {
+        "macos-arm64": True,
+        "linux-x64": False,
+    }
 
 
 def test_every_shipped_target_has_a_shipping_sqlcipher_pin(targets: ModuleType) -> None:

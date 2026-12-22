@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { ART } from '@/assets/icons'
 import { cn } from '@/lib/cn'
 import type { ConnectedProgram, FindingLabel, FirewallProfile, ListeningProgram, NetworkSnapshot, SharedFolder } from '@/lib/types'
-import { network } from '@/lib/platform'
+import { platform } from '@/lib/platform'
 import { StatusDot, type DotTone } from '@/components/ui/chips'
 import { Segmented } from '@/components/ui/fields'
 import { FindingLabelBadge } from './FindingsList'
@@ -10,8 +10,7 @@ import type { PanelFact, PanelSubject } from './subject'
 import { firewallRowId } from './view'
 import { COULD_NOT_CHECK, LISTENING_MEANS, PLACE, PORT_MEANS, SCOPE, addressWords, firstSeenWords, placesWords } from './words'
 
-/** The OS's own names, read on each use: the OS is chosen before the first render, after modules load. */
-const N = network
+const WINDOWS = platform.network
 
 export type SawTab = 'connected' | 'listening' | 'firewall'
 
@@ -73,10 +72,10 @@ function firewallSubject(profile: FirewallProfile): PanelSubject {
     kind: 'row',
     id: firewallRowId(profile.network),
     art: ART.settings,
-    title: `${N.firewall}, ${N.networks[profile.network].toLowerCase()}`,
+    title: `${WINDOWS.firewall}, ${WINDOWS.networks[profile.network].toLowerCase()}`,
     facts: [
-      { k: 'Kind of network', v: N.networks[profile.network] },
-      { k: N.firewall, v: firewallWords(profile.on) },
+      { k: 'Kind of network', v: WINDOWS.networks[profile.network] },
+      { k: WINDOWS.firewall, v: firewallWords(profile.on) },
     ],
   }
 }
@@ -175,14 +174,14 @@ export function WhatAiosSaw({ snapshot, tab, onTab, flagged, onOpen }: { snapsho
       {tab === 'firewall' && (
         <>
           <Caption>
-            {N.firewall} has a setting for each kind of network. Under it are the folders shared from this computer, with who can open each share and who can open the files inside.
-            {snapshot.other_firewalls && snapshot.other_firewalls.length > 0 && ` Another firewall is on: ${snapshot.other_firewalls.join(', ')}. While it is, ${N.firewall} is usually off on purpose.`}
+            {WINDOWS.firewall} has a setting for each kind of network. Under it are the folders shared from this computer, with who can open each share and who can open the files inside.
+            {snapshot.other_firewalls && snapshot.other_firewalls.length > 0 && ` Another firewall is on: ${snapshot.other_firewalls.join(', ')}. While it is, ${WINDOWS.firewall} is usually off on purpose.`}
           </Caption>
           <div className="flex flex-col gap-4">
             <Panel>
-              <Table label={N.firewall} head={['Kind of network', N.firewall]}>
+              <Table label={WINDOWS.firewall} head={['Kind of network', WINDOWS.firewall]}>
                 {snapshot.firewall.map((profile) => (
-                  <Row key={profile.network} name={N.networks[profile.network]} label={flagged.get(firewallRowId(profile.network))} onOpen={() => onOpen(firewallRowId(profile.network), firewallSubject(profile))}>
+                  <Row key={profile.network} name={WINDOWS.networks[profile.network]} label={flagged.get(firewallRowId(profile.network))} onOpen={() => onOpen(firewallRowId(profile.network), firewallSubject(profile))}>
                     <td className="py-3.5 pr-5">
                       <Stated tone={firewallTone(profile.on)}>{firewallWords(profile.on)}</Stated>
                     </td>

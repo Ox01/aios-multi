@@ -1,4 +1,4 @@
-# CI on macOS (ADR 0100): the unit and end-to-end suites, the engines and the unsigned test build
+# CI on macOS (ADR 0023): the unit and end-to-end suites, the engines and the unsigned test build
 # of macos-arm64. Not a required check until macOS ships.
 #
 # GitHub's macOS arm64 runners are scarce, so this runs on main, nightly and when started by hand,
@@ -69,7 +69,7 @@ jobs:
           path: ${{ runner.temp }}/cross-os
           retention-days: 3
 
-  # The py-unit, ts-unit and e2e suites on macOS 15, the minimum (ADR 0100, D7), in one job: each
+  # The py-unit, ts-unit and e2e suites on macOS 15, the minimum (ADR 0023, D7), in one job: each
   # extra job is one more request for a scarce runner. Every suite runs even when one fails. The
   # same job makes macOS's packages for the cross-OS check and opens Linux's and Windows's.
   checks:
@@ -142,9 +142,31 @@ jobs:
     uses: ./.github/workflows/engines.yml
     with: { target: macos-arm64, one_job: true }   # cpu and metal in one job; the runner may have no usable GPU
 
-  # The unsigned test build (ADR 0100, D2).
+  # The unsigned test build (ADR 0023, D2).
   package:
     name: macos-arm64 package
     needs: engines                               # not checks: it runs alongside, one macOS runner fewer to wait for
     uses: ./.github/workflows/package.yml
     with: { target: macos-arm64 }
+
+  nightly-alert:                                 # as ci.yml's; a job cancelled for want of a runner is not a failure
+    needs: [gate, cross-os-make, checks, cross-os, engines, package]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the "Nightly macOS CI failed on main" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nightly macOS CI failed on main"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number' | head -n1)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "The nightly macOS run on main failed: $RUN_URL. Close this issue once main is green again."
+          fi

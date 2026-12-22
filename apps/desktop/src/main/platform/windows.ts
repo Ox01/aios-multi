@@ -49,7 +49,6 @@ export const windows: DesktopPlatform = {
     return null; // Electron's default folder is not the AIOS data folder here
   },
 
-
   applicationMenu() {
     return null; // Electron's default menu, as before
   },

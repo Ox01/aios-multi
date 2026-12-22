@@ -1,9 +1,6 @@
-# ADR 0100 — Build targets: one repository for every operating system
+# ADR 0023 — Build targets: one repository for every operating system
 
 **Status:** proposed · **Date:** 2026-12-07 · **Amends:** [ADR 0013](0013-platform-layer.md)
-
-(Numbered outside the sequence, which upstream's ADRs keep filling: it was 0018, 0019 and 0022
-before, and each number was taken. It gets the next free number when it lands upstream.)
 
 **Context.** AIOS ships for Windows, and each other OS was expected to live in its own
 repository. ADR 0013 already moved all OS-specific runtime code behind three platform layers
@@ -16,12 +13,13 @@ database and its migrations are the same on every OS. A repository per OS would 
   would drift, so an export made on one OS could stop opening on another;
 - each repository would need the same Alembic history for `chats.db`.
 
-What stays Windows-only today is the build: `sys.platform` checks in the engine build scripts,
-`TARGET = "win32"` in the SBOM tool, `electron-builder --win`, Windows-only signing and a CI
-pipeline with one packaging job. The engine accelerator is also fixed to `cpu | vulkan` in the
-local API, and the fit rule assumes a graphics card with its own memory.
+The build has no such structure yet: `sys.platform` checks in two engine build scripts, a fixed OS
+in the SBOM tool, one packaging file for Windows and Linux together, and separate CI and release
+jobs for each. The engine accelerator is also fixed to `cpu | vulkan` in the local API, and the fit
+rule assumes a graphics card with its own memory.
 
-The next platform is macOS on Apple Silicon, then Linux.
+The Linux port (ADR 0019) is written and waits for its security review. macOS on Apple silicon is
+next, and is what this ADR prepares for.
 
 **Decision.**
 - **One repository builds every OS.** Platform-specific code lives only in the platform layers
@@ -64,16 +62,20 @@ The next platform is macOS on Apple Silicon, then Linux.
 - **CI** runs one reusable workflow per target (engines, engine tests, backend build and smoke
   test, packaging). Lint, unit and end-to-end jobs run on every target's OS. A target joins the
   required checks when it ships.
-- **Delivery.** The work lands as small pull requests. Until the build restructure is finished, the Windows
-  build stays byte-for-byte the same: the same files in `win-unpacked/resources`, the same engine
-  manifests and the same SBOM components. The only planned exception is the new `metal` value.
+- **Test builds.** The package of an OS that does not ship refuses to start. A target may opt out
+  (`test_build` in `build/targets.json`): its package then starts, and says it is a test build at
+  every start. macOS does, so testers can use it; Linux does not, until its security review (B14).
+  A target that does not ship is never signed or released.
+- **Windows does not change.** The installer holds the same files as before; five scripts moved
+  into `platforms/windows/`. The engines are built with the same flags. The API gains the value
+  `metal` and the field `unified_memory`.
 
 **Postponed decisions.** Each one has a gate it must be settled before.
 
 | # | Decision | Until then | Gate |
 | --- | --- | --- | --- |
 | D1 | IPC-50 on macOS and Linux: children die with a hard-killed backend (Windows uses a Job Object) | **Linux: resolved by the Linux port (ADR 0019, 2026-12-21):** every child is started through `setpriv --pdeathsig KILL`. **macOS: postponed (2026-12-08).** Graceful stop works; orphans are ended at the next start (IPC-52); the spec marks it pending | `shipped` on macOS |
-| D2 | Apple Developer ID signing and notarisation | **No Developer ID for now (2026-12-08):** macOS builds are test builds while AIOS is developed, signed ad hoc only (no Apple account; 2026-12-10, so macOS does not call a downloaded build damaged); no auto-update on macOS; the Keychain asks for the password after each new build | Any macOS build outside the team |
+| D2 | Apple Developer ID signing and notarisation | **No Developer ID for now (2026-12-08):** macOS builds are test builds while AIOS is developed, signed ad hoc only (no Apple account needed; it keeps macOS from calling a downloaded build damaged); no auto-update on macOS; the Keychain asks for the password after each new build | Any macOS build outside the team |
 | D3 | Linux package formats (AppImage, deb, rpm) | **Resolved by the Linux port (ADR 0019, 2026-12-21):** one `.deb` for Ubuntu 24.04 and 26.04, built on `ubuntu-24.04` and installed on both in CI (`build/platforms/linux/`) | Linux packaging |
 | D4 | AC-22 (remove data on uninstall) and the offline model package next to the installer, on DMG and Linux | **Postponed (2026-12-08).** Not offered there; documented gap | `shipped` on macOS or Linux; spec owner |
 | D5 | Linux without a Secret Service | **Resolved by the Linux port (ADR 0019, 2026-12-21):** no keyring, no start; AIOS says why and writes nothing (R3, exit code 5) | Linux security review |
@@ -101,9 +103,7 @@ The next platform is macOS on Apple Silicon, then Linux.
 - File moves under `build/` change paths in CI, `package.json`, CODEOWNERS and the docs. Each
   move lands in one pull request together with every reference to it.
 - CI check names change, so `tools/github/main-ruleset.json` is updated in the same pull request.
-- macOS runners cost more CI minutes. Full macOS jobs run on `main`, nightly and on release; pull
-  requests run a reduced set until macOS ships.
-- The message an OS that does not ship gets names the OSes AIOS runs on (`UNSUPPORTED_MESSAGE`,
-  `apps/desktop/src/main/platform/index.ts`), so shipping another OS updates it.
+- GitHub's macOS runners are scarce, so macOS has a CI workflow of its own (`macos.yml`): on `main`,
+  nightly, and on pull requests labelled `ci:macos`. It is not a required check until macOS ships.
 - ADR 0013 still holds for the runtime. Its build bullet ("build inputs are keyed by platform") is
   replaced by this ADR.

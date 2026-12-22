@@ -3,7 +3,7 @@
 AIOS ships for **Windows 10 and 11**. The **Linux port** (Ubuntu Desktop 24.04 and 26.04 LTS,
 x86_64, one `.deb`; AIOS for Linux Requirements v1.0 and [ADR 0019](adr/0019-linux-port.md)) is
 written in every layer and waits for its security review (B14). **macOS** (Apple silicon) is being
-ported from the same repository ([ADR 0100](adr/0100-build-targets.md)). Everything that depends
+ported from the same repository ([ADR 0023](adr/0023-build-targets.md)). Everything that depends
 on the operating system lives in two kinds of place, and tests fail if it appears anywhere else:
 
 - **Platform layers**, one per language, for the code that runs (ADR 0013).
@@ -23,10 +23,12 @@ the single source for the build tools, packaging, the update feed and CI.
 `uv run python build/targets.py --list` shows them. Every tool that depends on the target takes
 `--target <id>` and defaults to this machine's: `build/engines/build.py`, `build/package.py`,
 `tools/release/sbom.py`, `tools/smoke_backend.py`, and the packaging config through `AIOS_TARGET`.
-Only this machine's target can be built (no cross-builds). A packaged target that does not ship
-yet is a **test build**: it carries `build/platforms/test-build.txt`, which lets the app and the
-backend start on that OS and makes the app say it is a test build at every start. A test build is
-never signed or released (`package.yml`). CI runs `engines.yml` and `package.yml` once per target
+Only this machine's target can be built (no cross-builds).
+
+The package of a target that does not ship yet refuses to start, and is never signed or released
+(`package.yml`). With `"test_build": true` it starts as a **test build** instead: it carries
+`build/platforms/test-build.txt` and says so at every start. macOS does this; Linux does not, until
+its security review. CI runs `engines.yml` and `package.yml` once per target
 from `ci.yml`. How the folders fit together: [build/README.md](../build/README.md).
 
 ## The three platform layers
@@ -42,7 +44,7 @@ All three use the platform ids of `build/targets.json`: `windows`, `macos`, `lin
 Each code layer also has a **development fallback** called `generic`, used on an OS with no
 port. It lets the dev and test profiles, the CLI, `pnpm dev:desktop` and all tests run there. CI
 on Ubuntu runs with the `linux` platform. A platform that is not shipped never runs as the
-installed app, unless the build is a test build:
+installed app, unless its package is a test build:
 
 - The Python desktop profile raises `UnsupportedPlatform` on it.
 - The installed Electron app shows "This version of AIOS does not run on this operating system"
@@ -100,7 +102,7 @@ macOS: [docs/development/macos.md](development/macos.md).
 ## Adding another OS (checklist)
 
 1. **Build target:** add an entry per architecture (`<os>-<arch>`) to `build/targets.json`, with
-   `shipped: false`.
+   `shipped: false`, and `test_build: true` if testers may start it before it ships.
 2. **Python:** add `platforms/<os>/` implementing `Platform` (on `PosixPlatform` for a POSIX
    system; `linux/` and `macos/` are the most recent examples):
    - `data_dir`, `operator_dir`, `make_private_dir` and `secure_process` (folder and file
@@ -133,9 +135,9 @@ macOS: [docs/development/macos.md](development/macos.md).
    shows it with `?platform=<id>`.
 5. **Build:**
    - `build/platforms/<os>/settings.py`: the OS's engine CMake flags and shipped files, its
-     program suffix, where the packaged app's resources are (`PACKAGED_RESOURCES`) and a
-     throw-away key store for the smoke test (`smoke_session`), so CI starts the test build and
-     has it sign its activity log (`tools/smoke_backend.py --packaged`). The shared tools load it
+     program suffix and, for a test build, where the packaged app's resources are
+     (`PACKAGED_RESOURCES`) and a throw-away key store (`smoke_session`), so CI starts it and has it
+     sign its activity log (`tools/smoke_backend.py --packaged`). The shared tools load it
      and never check the OS; a new GPU variant goes in `build/engines/build.py`;
    - `build/sqlcipher/pin.json` (with `services/backend/pyproject.toml` and `uv.lock`): the
      SQLCipher build for each target; `ships: true` and its `cipher_version` before it ships;
@@ -152,7 +154,7 @@ macOS: [docs/development/macos.md](development/macos.md).
 7. **Security review:** the key store, file permissions on the data folder, and the threat-model
    limits shown in Settings > About (CODEOWNERS covers all three layers and `build/`).
 8. **Ship:** set `shipped = True` in both code layers and in `build/targets.json` (tests check
-   they agree), add the target's checks to `tools/github/main-ruleset.json`, and update
+   they agree; `test_build` goes to `false`), add the target's checks to `tools/github/main-ruleset.json`, and update
    `UNSUPPORTED_MESSAGE` (`src/main/platform/index.ts`) and this page.
 
 Setting up a development machine: [docs/development/](development/) (Windows, Linux, macOS).

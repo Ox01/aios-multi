@@ -40,7 +40,7 @@ Separately, the frozen `backend.exe` creates and opens the encrypted store in
 - Linux and Windows now run the same SQLCipher release, so Linux CI tests the binary the `.deb`
   ships, and `test_database.py` checks the cipher version against the pin on both.
 
-**Amendment (2026-12-08, ADR 0100).** The same `sqlcipher3==0.6.4` wheel is used on every build
+**Amendment (2026-12-08, ADR 0023).** The same `sqlcipher3==0.6.4` wheel is used on every build
 target (`win-x64`, `macos-arm64`, `linux-x64`); `sqlcipher3-binary` is gone. The release publishes
 wheels for all three, each with SQLCipher 4.19.0 community statically linked: on Linux
 `PRAGMA cipher_version` returns `4.19.0 community`, and the macOS arm64 binary carries the same

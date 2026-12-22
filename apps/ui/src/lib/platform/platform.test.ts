@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PLATFORM_TEXT, platform, platformText, selectPlatform } from ".";
+import { PLATFORM_TEXT, platform, platformText } from ".";
+
+/** The wording chosen when the module loads again, as in a new window. */
+async function wordingOnLoad() {
+  vi.resetModules();
+  return (await import(".")).platform;
+}
 
 afterEach(() => {
-  selectPlatform("windows");
+  delete (window as { aios?: unknown }).aios;
+  window.history.replaceState(null, "", "/");
+  vi.resetModules();
 });
 
 describe("platform wording", () => {
@@ -26,7 +34,7 @@ describe("platform wording", () => {
       expect(other).not.toMatch(/Task Manager|Digital Signatures|Open file location|File Explorer|Windows/);
   });
 
-  it("only Windows updates itself (P6; macOS until its builds are signed, ADR 0100 D2)", () => {
+  it("only Windows updates itself (P6; macOS until its builds are signed, ADR 0023 D2)", () => {
     expect(PLATFORM_TEXT.windows!.manualUpdate).toBeNull();
     expect(PLATFORM_TEXT.linux!.manualUpdate).toMatch(/\.deb/);
     expect(PLATFORM_TEXT.macos!.manualUpdate).toMatch(/AIOS\.dmg/);
@@ -48,7 +56,7 @@ describe("platform wording", () => {
   });
 
   it("macOS: Keychain, FileVault, the Command key and Metal", () => {
-    const mac = selectPlatform("macos");
+    const mac = PLATFORM_TEXT.macos!;
     expect([mac.keyStore, mac.diskEncryption, mac.keys.search, mac.gpuBuild]).toEqual([
       "the login Keychain",
       "FileVault",
@@ -57,28 +65,23 @@ describe("platform wording", () => {
     ]);
   });
 
-  it("is chosen by platform id; an OS without its own wording keeps the Windows wording", async () => {
-    // Read through the module: `platform` is a live binding that selectPlatform replaces.
-    const mod = await import(".");
-    expect(selectPlatform("windows")).toBe(PLATFORM_TEXT.windows);
-    expect(mod.platform.id).toBe("windows");
-    expect(selectPlatform("generic").id).toBe("windows");
-    expect(mod.platform.id).toBe("windows");
+  it("is the OS Electron main named, before any screen module loads", async () => {
+    // The preload passes it as window.aios.platform (main's --aios-platform launch argument).
+    (window as { aios?: unknown }).aios = { platform: "macos" };
+    expect((await wordingOnLoad()).network.fileExplorer).toBe("Finder");
   });
 
-  it("starts with the OS Electron main gave the window, before any screen module loads", async () => {
-    // The preload passes it as window.aios.platform (main's --aios-platform launch argument).
-    vi.resetModules();
-    const w = window as unknown as { aios?: { platform?: string } };
-    w.aios = { platform: "macos" };
-    try {
-      const fresh = await import(".");
-      expect(fresh.platform.id).toBe("macos");
-      expect(fresh.platform.network.fileExplorer).toBe("Finder");
-    } finally {
-      delete w.aios;
-      vi.resetModules();
-    }
+  it("the browser preview shows another OS with ?platform=, else Windows", async () => {
+    expect((await wordingOnLoad()).id).toBe("windows");
+    window.history.replaceState(null, "", "/?platform=linux");
+    expect((await wordingOnLoad()).id).toBe("linux");
+    window.history.replaceState(null, "", "/?platform=beos");
+    expect((await wordingOnLoad()).id).toBe("windows");
+  });
+
+  it("the verifier command is one a person can run", () => {
+    // macOS puts nothing on PATH, so the command names the script inside the installed app.
+    expect(PLATFORM_TEXT.macos!.verifyCommand).toMatch(/^\/Applications\/AIOS\.app\/.*\/aios-verify\.sh$/);
   });
 
   it("names the shortcuts, the verifier command and the GPU build", () => {

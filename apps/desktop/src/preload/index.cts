@@ -17,7 +17,6 @@ const invoke = (method: string, ...args: unknown[]): Promise<any> => ipcRenderer
 const bridge: AiosBridge = {
   ...(platformId ? { platform: platformId } : {}),
   system: {
-    platform: () => invoke("system.platform"),
     health: () => invoke("system.health"),
     status: () => invoke("system.status"),
     info: () => invoke("system.info"),

@@ -1,25 +1,17 @@
-"""Linux build settings (ADR 0100, ADR 0019 Linux port): what the shared build tools need to know
+"""Linux build settings (ADR 0023, ADR 0019 Linux port): what the shared build tools need to know
 about Linux.
 
 Loaded by path through ``targets.platform_settings(target)`` (``build/`` is not a package).
 The engines ship in the .deb (B12), built on the pinned ubuntu-24.04 runner: a C/C++ compiler,
 cmake, ninja-build and git; the vulkan variant also needs the pinned Vulkan SDK (VULKAN_SDK set).
-Linux does not ship yet (B14): its packaged test build is what the smoke test starts
-(tools/smoke_backend.py --packaged).
+Linux does not ship yet (B14): there is no shipped-backend smoke test for it (tools/smoke_backend.py).
 """
 
 import os
-import subprocess
-import tempfile
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 #: Appended to program names: none.
 EXE_SUFFIX = ""
-
-#: The packaged app's resources folder, under apps/desktop/release.
-PACKAGED_RESOURCES = "linux-unpacked/resources"
 
 
 def engine_cmake_flags(src: Path, variant: str) -> list[str]:
@@ -59,49 +51,3 @@ def _vulkan_loader() -> list[str]:
         if lib.exists():
             return [f"-DVulkan_LIBRARY={lib}"]
     return []
-
-
-# ---------------------------------------------------------------- packaged test build smoke test
-@contextmanager
-def smoke_session(programs: list[Path]) -> Iterator[tuple[dict[str, str], Path]]:
-    """The environment the packaged app gives the backend (apps/desktop/src/main/platform/linux.ts)
-    and its data folder: a private home, session bus and login keyring (``gnome-keyring``, ``dbus``),
-    so nothing of the person running this is read or written."""
-    with tempfile.TemporaryDirectory() as tmp:
-        home = Path(tmp)
-        bus = subprocess.Popen(
-            ["dbus-daemon", "--session", "--nofork", "--print-address=1"],
-            stdout=subprocess.PIPE,
-            text=True,
-        )
-        keyring = None
-        try:
-            assert bus.stdout is not None
-            address = bus.stdout.readline().strip()
-            env = {
-                "HOME": str(home),
-                "XDG_DATA_HOME": str(home / "share"),
-                "DBUS_SESSION_BUS_ADDRESS": address,
-            }
-            keyring = subprocess.Popen(
-                ["gnome-keyring-daemon", "--unlock", "--foreground", "--components=secrets"],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                env={**env, "PATH": os.environ["PATH"], "XDG_RUNTIME_DIR": str(home)},
-                text=True,
-            )
-            assert keyring.stdin is not None
-            keyring.stdin.write("smoke")  # the login password: makes the keyring, unlocked
-            keyring.stdin.close()
-            subprocess.run(
-                ["gdbus", "wait", "--session", "--timeout", "20", "org.freedesktop.secrets"],
-                env={"DBUS_SESSION_BUS_ADDRESS": address, "PATH": os.environ["PATH"]},
-                check=True,
-            )
-            yield env, home / "share" / "aios"
-        finally:
-            for proc in (keyring, bus):
-                if proc is not None:
-                    proc.terminate()
-                    proc.wait(10)

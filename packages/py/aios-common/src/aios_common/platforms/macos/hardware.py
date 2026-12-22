@@ -38,6 +38,9 @@ BANDWIDTH_GBS: dict[str, float] = {
     "Apple M4": 120.0,
     "Apple M4 Pro": 273.0,
     "Apple M4 Max": 410.0,
+    "Apple M5": 153.0,
+    "Apple M5 Pro": 307.0,
+    "Apple M5 Max": 460.0,
 }
 
 

@@ -7,7 +7,6 @@ import { TooltipProvider } from '@/components/ui/overlays'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import App from './App'
 import { hydrate } from '@/bridge/live'
-import { loadPlatform } from '@/bridge'
 import './index.css'
 
 // Fonts load lazily by default, so the first page to use the mono or display
@@ -18,11 +17,10 @@ for (const face of ['400 1em "Public Sans Variable"', '600 1em "Public Sans Vari
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5_000 } } })
 
-// Load the data and the OS wording before the first render, so the start-up gate and every screen
-// start from them. Desktop app: the real backend. Plain browser (`pnpm dev:ui`): the simulated
-// backend, sample data. Hash routing: Electron loads the renderer from file://, where path routing
-// cannot work.
-void Promise.allSettled([loadPlatform(), hydrate()]).finally(() =>
+// Load the data before the first render, so the start-up gate and every screen start from it.
+// Desktop app: the real backend. Plain browser (`pnpm dev:ui`): the simulated backend, sample data.
+// Hash routing: Electron loads the renderer from file://, where path routing cannot work.
+void hydrate().finally(() =>
   createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

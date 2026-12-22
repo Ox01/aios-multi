@@ -2,9 +2,8 @@
 
 What the maintainers do, in order, to release AIOS for Ubuntu 24.04 and 26.04 (AIOS for Linux
 Requirements v1.0, the "requirements" below). The code is written: the Linux platform layers, the
-`.deb`, CI and the release job (ADR 0019). `shipped = False` until the security review (B14), so
-every package made now is a **test build** (ADR 0100): it starts, says so at every start, and is
-never signed or released. Nothing below is done by CI on its own.
+`.deb`, CI and the release job (ADR 0019). The installed package does **not** start on Linux yet:
+`shipped = False` until the security review (B14). Nothing below is done by CI on its own.
 
 **Status on 2026-12-10:** CI green on every job, including the Linux engines (CPU and Vulkan), the
 package and its install check on clean `ubuntu:24.04` and `ubuntu:26.04` (fork run on `8695abb`).
@@ -28,7 +27,7 @@ release. No Linux package leaves the team before the security review.
 ### 2.1 Required checks in the `protect-main` ruleset
 
 Required checks match by exact name, and a required name that is never reported blocks every PR
-("Expected — Waiting for status to be reported"). CI builds per target (ADR 0100): a check is
+("Expected — Waiting for status to be reported"). CI builds per target (ADR 0023): a check is
 named after its target's job, `<target> engines / <engine> <variant>` and `<target> package / build`
 (`docs/github-setup.md`).
 
@@ -155,7 +154,7 @@ One PR, after the review approves. It touches:
 | File | Change |
 | --- | --- |
 | `packages/py/aios-common/src/aios_common/platforms/linux/__init__.py` | `shipped = True` |
-| `build/targets.json` | `linux-x64`: `"shipped": true` (a shipped target is no longer a test build, so it can be signed and released) |
+| `build/targets.json` | `linux-x64`: `"shipped": true` (only a shipped target is signed and released) |
 | `apps/desktop/src/main/platform/linux.ts` | `shipped: true` |
 | `apps/desktop/src/main/platform/index.ts` | `UNSUPPORTED_MESSAGE` names Ubuntu 24.04 and 26.04 as well as Windows 10 and 11 |
 | `packages/py/aios-common/tests/test_platforms.py` | Linux is now a shipped platform (the "only Windows ships" assertions) |

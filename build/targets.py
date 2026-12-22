@@ -1,4 +1,4 @@
-"""Build targets (ADR 0100): what AIOS can be built for, read from build/targets.json.
+"""Build targets (ADR 0023): what AIOS can be built for, read from build/targets.json.
 
 A target is an operating system plus a processor architecture, e.g. ``win-x64``. Every build
 tool takes ``--target <id>`` and defaults to the machine it runs on (``host_target()``).
@@ -60,6 +60,8 @@ class Target:
     #: electron-updater feed file, None when the target has no auto-update.
     update_feed: str | None
     shipped: bool
+    #: Before it ships, its package starts as a marked test build; otherwise it refuses to start.
+    test_build: bool
 
 
 def load(path: Path = FILE) -> dict[str, Target]:
@@ -123,7 +125,7 @@ def _settings(platform_name: str) -> ModuleType:
 
 def platform_settings(target: Target) -> ModuleType:
     """The target's OS build settings, build/platforms/<platform>/settings.py: everything the
-    shared build tools need to know about that OS (ADR 0100), so they never check the OS."""
+    shared build tools need to know about that OS (ADR 0023), so they never check the OS."""
     return _settings(target.platform)
 
 
@@ -138,6 +140,7 @@ def github_outputs(target: Target) -> dict[str, str]:
         "exe_suffix": platform_settings(target).EXE_SUFFIX,
         "sign": target.sign or "",
         "shipped": json.dumps(target.shipped),
+        "test_build": json.dumps(target.test_build),
     }
 
 

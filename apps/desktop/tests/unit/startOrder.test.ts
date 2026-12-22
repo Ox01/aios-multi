@@ -26,7 +26,7 @@ let home = "";
 let logs = "";
 
 vi.mock("electron", () => ({ app, dialog, BrowserWindow: { getAllWindows: () => [] }, Menu: {} }));
-// Not a test build of a port (ADR 0100): an unshipped OS refuses to start.
+// Not a test build of a port (ADR 0023): an unshipped OS refuses to start.
 vi.mock("../../src/main/testBuild.js", () => ({ isTestBuild: () => false, TEST_BUILD_NOTICE: {} }));
 vi.mock("../../src/main/platform/index.js", () => ({ currentPlatform: () => platform, UNSUPPORTED_MESSAGE: "no" }));
 vi.mock("../../src/main/backend/spawn.js", () => ({ startBackend, stopBackend: async () => undefined }));

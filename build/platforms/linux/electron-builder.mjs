@@ -1,4 +1,4 @@
-// The Linux part of the packaged app's configuration (ADR 0100; AIOS for Linux Requirements v1.0,
+// The Linux part of the packaged app's configuration (ADR 0023; AIOS for Linux Requirements v1.0,
 // P1 to P3, P7, P9). Merged into apps/desktop/electron-builder.config.mjs; paths are relative to
 // apps/desktop.
 //

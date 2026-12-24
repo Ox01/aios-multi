@@ -18,6 +18,7 @@ from aios_common.platforms import (
     GenericPlatform,
     LinuxPlatform,
     MacOSPlatform,
+    Platform,
     PosixPlatform,
     UnsupportedPlatform,
     WindowsPlatform,
@@ -242,6 +243,14 @@ def test_a_test_build_may_start_on_an_os_that_does_not_ship() -> None:
     with pytest.raises(UnsupportedPlatform):
         platforms.require_shipped(MacOSPlatform())
     assert platforms.require_shipped(MacOSPlatform(), test_build=True).id == "macos"
+
+
+@pytest.mark.parametrize("platform", [LinuxPlatform(), GenericPlatform()], ids=lambda p: p.id)
+def test_the_test_build_mark_alone_does_not_get_past_the_refusal(platform: Platform) -> None:
+    """The code decides which OS may have test builds, not only how a package was made: the mark
+    put into the installed Linux app by hand changes nothing until its security review (B14)."""
+    with pytest.raises(UnsupportedPlatform):
+        platforms.require_shipped(platform, test_build=True)
 
 
 # ---- Linux (AIOS for Linux Requirements v1.0) -----------------------------------------------

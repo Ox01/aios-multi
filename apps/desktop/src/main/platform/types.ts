@@ -29,6 +29,9 @@ export interface DesktopPlatform {
   readonly id: string;
   /** True only for an OS AIOS ships for. The installed app refuses to start on any other. */
   readonly shipped: boolean;
+  /** True where a package marked as a test build may start before the OS ships (ADR 0023; as
+   * `test_build` in build/targets.json). Elsewhere the mark in the package changes nothing. */
+  readonly allowsTestBuilds: boolean;
   /** True: the app checks its signed update feed. False: no update check runs and the feed is
    * never contacted; a newer version is installed by hand (Linux, P6; macOS until its builds are
    * signed, ADR 0023 D2). */

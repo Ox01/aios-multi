@@ -19,6 +19,7 @@ __all__ = ["MacOSPlatform"]
 class MacOSPlatform(PosixPlatform):
     id = "macos"
     shipped = False
+    allows_test_builds = True  # ADR 0023: testers may start it before it ships
     keyring_backend = "keyring.backends.macOS.Keyring"
     gpu_build = "metal"
     gpu_shares_memory = True  # Apple silicon: the graphics processor uses the system memory

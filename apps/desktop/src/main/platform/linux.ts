@@ -44,6 +44,7 @@ export function killGroup(pid: number, kill: (pid: number, signal: NodeJS.Signal
 export const linux: DesktopPlatform = {
   id: "linux",
   shipped: false, // B14: true only after the security review of the Linux rules
+  allowsTestBuilds: false, // refuses to start until that review, whatever the package holds
   updates: false, // P6: no update check on Linux; a newer .deb is installed by hand
   keyStoreUnavailable:
     "AIOS keeps its keys in your login keyring. The keyring is locked or not available on this computer. Unlock it and try again.",

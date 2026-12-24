@@ -14,6 +14,7 @@ const dataDir = () => path.join(os.homedir(), "Library", "Application Support", 
 export const macos: DesktopPlatform = {
   id: "macos",
   shipped: false,
+  allowsTestBuilds: true, // ADR 0023: testers may start it before it ships
   // No signed update feed until macOS builds are signed and notarised (ADR 0023, D2): no update
   // check runs and the feed is never contacted.
   updates: false,

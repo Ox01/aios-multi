@@ -22,10 +22,10 @@ function files(dir: string): string[] {
 describe("platform layer", () => {
   it("ships for Windows; Linux waits for its security review (B14), macOS is being ported; others get the fallback", async () => {
     const { platformFor } = await import("../../src/main/platform/index.js");
-    expect(platformFor("win32")).toMatchObject({ id: "windows", shipped: true, updates: true });
-    expect(platformFor("linux")).toMatchObject({ id: "linux", shipped: false, updates: false });
-    expect(platformFor("darwin")).toMatchObject({ id: "macos", shipped: false, updates: false });
-    expect(platformFor("freebsd")).toMatchObject({ id: "generic", shipped: false });
+    expect(platformFor("win32")).toMatchObject({ id: "windows", shipped: true, allowsTestBuilds: false, updates: true });
+    expect(platformFor("linux")).toMatchObject({ id: "linux", shipped: false, allowsTestBuilds: false, updates: false });
+    expect(platformFor("darwin")).toMatchObject({ id: "macos", shipped: false, allowsTestBuilds: true, updates: false });
+    expect(platformFor("freebsd")).toMatchObject({ id: "generic", shipped: false, allowsTestBuilds: false });
   });
 
   it("b8: starts the installed Linux backend in its own process group with the short environment", async () => {

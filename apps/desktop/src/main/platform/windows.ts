@@ -6,6 +6,7 @@ import type { DesktopPlatform } from "./types.js";
 export const windows: DesktopPlatform = {
   id: "windows",
   shipped: true,
+  allowsTestBuilds: false,
   updates: true,
   keyStoreUnavailable:
     "AIOS keeps its keys in Windows Credential Manager, and it could not be reached. Sign out of Windows and in again, then try again.",

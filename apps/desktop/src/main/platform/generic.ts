@@ -9,6 +9,7 @@ import type { DesktopPlatform } from "./types.js";
 export const generic: DesktopPlatform = {
   id: "generic",
   shipped: false,
+  allowsTestBuilds: false,
   updates: false,
   keyStoreUnavailable: "AIOS could not reach the key store of this computer.",
 

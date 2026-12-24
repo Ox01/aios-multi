@@ -27,8 +27,9 @@ Only this machine's target can be built (no cross-builds).
 
 The package of a target that does not ship yet refuses to start, and is never signed or released
 (`package.yml`). With `"test_build": true` it starts as a **test build** instead: it carries
-`build/platforms/test-build.txt` and says so at every start. macOS does this; Linux does not, until
-its security review. CI runs `engines.yml` and `package.yml` once per target
+`build/platforms/test-build.txt` and says so at every start. The Python and Electron layers must
+allow it as well (`allows_test_builds`, `allowsTestBuilds`), so the file alone changes nothing. macOS
+does this; Linux does not, until its security review. CI runs `engines.yml` and `package.yml` once per target
 from `ci.yml`. How the folders fit together: [build/README.md](../build/README.md).
 
 ## The three platform layers
@@ -102,7 +103,8 @@ macOS: [docs/development/macos.md](development/macos.md).
 ## Adding another OS (checklist)
 
 1. **Build target:** add an entry per architecture (`<os>-<arch>`) to `build/targets.json`, with
-   `shipped: false`, and `test_build: true` if testers may start it before it ships.
+   `shipped: false`, and `test_build: true` if testers may start it before it ships (then also
+   `allows_test_builds` and `allowsTestBuilds` in steps 2 and 3).
 2. **Python:** add `platforms/<os>/` implementing `Platform` (on `PosixPlatform` for a POSIX
    system; `linux/` and `macos/` are the most recent examples):
    - `data_dir`, `operator_dir`, `make_private_dir` and `secure_process` (folder and file

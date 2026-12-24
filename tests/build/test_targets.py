@@ -80,6 +80,9 @@ def test_a_shipped_target_is_not_a_test_build(targets: ModuleType) -> None:
         "macos-arm64": True,
         "linux-x64": False,
     }
+    for t in targets.load().values():  # the backend asks its platform too, not only the package
+        chosen = platforms._BY_SYS_PLATFORM.get(t.py, platforms.GenericPlatform)
+        assert chosen.allows_test_builds == t.test_build, t.id
 
 
 def test_every_shipped_target_has_a_shipping_sqlcipher_pin(targets: ModuleType) -> None:

@@ -65,6 +65,8 @@ next, and is what this ADR prepares for.
 - **Test builds.** The package of an OS that does not ship refuses to start. A target may opt out
   (`test_build` in `build/targets.json`): its package then starts, and says it is a test build at
   every start. macOS does, so testers can use it; Linux does not, until its security review (B14).
+  The code decides this too, not only the package: Electron main and the backend accept the mark
+  only where their platform allows test builds (`allowsTestBuilds`, `allows_test_builds`).
   A target that does not ship is never signed or released.
 - **Windows does not change.** The installer holds the same files as before; five scripts moved
   into `platforms/windows/`. The engines are built with the same flags. The API gains the value

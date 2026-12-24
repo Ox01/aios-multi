@@ -127,7 +127,8 @@ TEST_BUILD_MARKER = "test-build.txt"
 
 
 def is_test_build() -> bool:
-    """The installed app is a test build: the marker sits in its resources folder, next to
+    """The installed app is marked as a test build (it starts only where the platform allows them,
+    ``platforms.require_shipped``): the marker sits in its resources folder, next to
     ``backend/`` (backend is ``<resources>/backend/backend[.exe]``). Never true from source."""
     if not getattr(sys, "frozen", False):
         return False

@@ -290,7 +290,7 @@ def test_a_test_build_of_a_port_gets_past_the_platform_check(
     platform error, unless it is a test build of the port, which goes on to the key store."""
     from aios_backend import __main__ as backend_main
     from aios_common import keystore
-    from aios_common.platforms import MacOSPlatform, UnsupportedPlatform
+    from aios_common.platforms import LinuxPlatform, MacOSPlatform, UnsupportedPlatform
 
     def unavailable() -> None:
         raise keystore.KeystoreUnavailable("KeyringLocked")
@@ -306,3 +306,6 @@ def test_a_test_build_of_a_port_gets_past_the_platform_check(
     with pytest.raises(SystemExit) as exit_:
         backend_main.main()
     assert exit_.value.code == backend_main.EXIT_KEYSTORE  # past the platform check
+    monkeypatch.setattr(backend_main.platforms, "current", LinuxPlatform)  # it has no test builds
+    with pytest.raises(UnsupportedPlatform):
+        backend_main.main()

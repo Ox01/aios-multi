@@ -1,7 +1,8 @@
 """Rules for the GitHub workflow files and the branch ruleset (supply chain, B-02).
 
 - Every action is pinned to a full commit SHA, so a moved or hijacked tag cannot run in CI or in
-  the release job (which holds the signing secrets). Dependabot keeps the pins current.
+  the release job (which holds the signing secrets). That includes the actions used by our own
+  composite actions (.github/actions). Dependabot keeps the pins current.
 - Every job has a time limit, so a hung engine or model test cannot run for GitHub's six hours.
   A job that calls a reusable workflow cannot have one (GitHub refuses it): the jobs it calls do.
 - Every check the ruleset requires (tools/github/main-ruleset.json) is a job CI really runs.
@@ -22,6 +23,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+ACTIONS = sorted((ROOT / ".github" / "actions").rglob("action.y*ml"))
 RULESET = ROOT / "tools" / "github" / "main-ruleset.json"
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
@@ -42,9 +44,14 @@ def _triggers(path: Path) -> Any:
 
 
 def _uses(job: dict[str, Any]) -> list[str]:
+    """What a job, or the ``runs`` part of a composite action, uses."""
     found = [job["uses"]] if "uses" in job else []  # a reusable workflow
     found += [step["uses"] for step in job.get("steps", []) if "uses" in step]
     return found
+
+
+def _loose(uses: list[str]) -> list[str]:
+    return [u for u in uses if not u.startswith(("./", "docker://")) and not PINNED.match(u)]
 
 
 # A called job that runs only when the caller sets a boolean input, or only when it does not.
@@ -88,18 +95,19 @@ def _reports(context: str, check: str) -> bool:
     return re.fullmatch(".+".join(re.escape(p) for p in parts), check) is not None
 
 
-def test_there_are_workflows() -> None:
-    assert WORKFLOWS
+def test_there_are_workflows_and_composite_actions() -> None:
+    assert WORKFLOWS and ACTIONS
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_every_action_is_pinned_to_a_commit(path: Path) -> None:
-    loose = [
-        f"{job_id}: {uses}"
-        for job_id, job in _jobs(path).items()
-        for uses in _uses(job)
-        if not uses.startswith(("./", "docker://")) and not PINNED.match(uses)
-    ]
+    loose = [f"{job_id}: {u}" for job_id, job in _jobs(path).items() for u in _loose(_uses(job))]
+    assert not loose, f"pin these to a full commit SHA, with the version as a comment: {loose}"
+
+
+@pytest.mark.parametrize("path", ACTIONS, ids=lambda p: p.parent.name)
+def test_every_action_a_composite_action_uses_is_pinned_too(path: Path) -> None:
+    loose = _loose(_uses(_load(path)["runs"]))
     assert not loose, f"pin these to a full commit SHA, with the version as a comment: {loose}"
 
 

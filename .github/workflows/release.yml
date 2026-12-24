@@ -15,7 +15,9 @@
 # the steps that check for them and sign with them see them. No Linux package leaves the team before
 # the security review of the Linux rules (B14). The Linux jobs are skipped unless the repository
 # variable AIOS_LINUX_RELEASE is 'true' (docs/linux-release-checklist.md, 2.3), so Windows releases
-# stay green until Linux is set up.
+# stay green until Linux is set up. None of this runs today, also with that variable set: while
+# linux-x64 is "shipped": false in build/targets.json, package.yml stops the Linux release before
+# anything is signed. It can succeed only once linux-x64 is "shipped": true (checklist, section 6).
 #
 # GitHub masks secrets in logs; the scripts print only file names. Without the secrets signing
 # fails, so an unsigned release cannot be produced by accident. A release that is already published

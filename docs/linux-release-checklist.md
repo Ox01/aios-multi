@@ -68,7 +68,8 @@ names when they merge `main`, which the ruleset already requires.
 `true` (Settings → Secrets and variables → Actions → *Variables*), so Windows releases stay green
 while Linux is not set up.
 
-Turn it on once 2.2 and 3.1 are done, to build the release candidate for the test machines
+Turn it on once 2.2 and 3.1 are done and `linux-x64` is `"shipped": true` (section 6; before that
+the jobs stop without signing anything), to build the release candidate for the test machines
 (section 5). Until sign-off (section 8), remove it again before tagging a Windows release, so no
 test package lands in that release.
 

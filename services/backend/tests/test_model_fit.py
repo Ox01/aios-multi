@@ -453,19 +453,17 @@ def test_unified_memory_uses_the_graphics_processor_where_a_model_fits(ram_gb: i
     assert all(x.entry.size_bytes <= ram_gb * GIB for x in found if x.runs_on is not None)
 
 
-def test_unified_memory_counts_a_bigger_steps_buffers_in_the_one_budget() -> None:
-    """On a card the bigger step's buffers take card memory only; here they come out of the same
-    memory as everything else, so a step that no longer fits it is not chosen."""
-    big = 3 * GIB
-    e = entry(MEDIUM, context_bytes_per_token=0, card_step_bytes=((4096, big),))
-    needed = e.size_bytes + fit.ENGINE_BUFFERS_BYTES + fit.SYSTEM_RESERVE_BYTES
-    assert (
-        fit.step_size(e, apple(64, usable_ram_bytes=needed + big, card_free_bytes=48 * GIB)) == 4096
-    )
-    assert (
-        fit.step_size(e, apple(64, usable_ram_bytes=needed + big - 1, card_free_bytes=48 * GIB))
-        == 512
-    )
+@pytest.mark.parametrize("entry_id", [SAGE, MEDIUM])
+@pytest.mark.parametrize("card", [48 * GIB, 6 * GIB], ids=["card", "split"])
+def test_unified_memory_keeps_the_default_step(entry_id: str, card: int) -> None:
+    """Bigger steps were measured on Vulkan only, where the part of a model in system memory is
+    copied to the card in every step. Shared memory needs no such copy, so until Metal is measured
+    (ADR 0023, D8) they would only take memory: the engine reads 512 tokens in a step."""
+    e = entry(entry_id)
+    assert e.card_step_bytes  # the catalogue does list bigger steps for it
+    x = one(apple(64, card_free_bytes=card), e)
+    assert x.runs_on == ("card" if card > e.size_bytes + 4 * GIB else "split")
+    assert x.step == fit.step_size(e, apple(64, card_free_bytes=card)) == 512
 
 
 def test_unified_memory_on_the_processor_needs_the_cpu_builds_bigger_cache() -> None:

@@ -131,4 +131,6 @@ AIOS data.
 - Signing and notarisation, and with them auto-update and a Keychain without password prompts:
   not while AIOS is developed (ADR 0023, D2).
 - Engines that die with the backend when it is killed outright (ADR 0023, D1).
+- Engine settings measured on Metal: the cache type comes from Vulkan, and the step size stays at the
+  default (ADR 0023, D8).
 - Removing data on uninstall and the offline model package next to the installer (ADR 0023, D4).

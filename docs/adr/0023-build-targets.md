@@ -83,6 +83,7 @@ next, and is what this ADR prepares for.
 | D5 | Linux without a Secret Service | **Resolved by the Linux port (ADR 0019, 2026-12-21):** no keyring, no start; AIOS says why and writes nothing (R3, exit code 5) | Linux security review |
 | D6 | SQLCipher on macOS: wheel or built from source | **Resolved 2026-12-08:** the same `sqlcipher3` 0.6.4 wheel (SQLCipher 4.19.0 community) on every target; ADR 0015 amended | macOS development set-up |
 | D7 | Minimum macOS version | **Resolved 2026-12-08: macOS 15 (Sequoia) on Apple silicon**, below | macOS packaging |
+| D8 | Metal's cache type and step size | q8_0 (`-ctk`/`-ctv`), taken over from Vulkan and not measured on Metal; steps (`-b`/`-ub`) stay at 512, because the bigger ones save a copy to the card that shared memory does not make. To settle it: `llama-bench` on an Apple silicon Mac, f16 against q8_0 and steps of 512, 2048 and 4096, with `-p 4096 -n 128` | `shipped` on macOS |
 
 **D7, minimum macOS version: macOS 15 (Sequoia), Apple silicon only.**
 - Hardware does not set the floor. Every Apple silicon Mac (M1, 2020, and later) can install current

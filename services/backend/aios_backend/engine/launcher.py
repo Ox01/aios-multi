@@ -38,7 +38,8 @@ FIXED_FLAGS = (
 # so reading a long conversation is about 2.7 times slower than with f16 (Light on 4 cores: 8.7
 # against 24.7 tokens a second with 12k tokens in the conversation). On a graphics card the
 # type makes no difference to speed and q8_0 takes about half the memory. ``fit.py`` counts
-# the bigger f16 cache for a model that runs on the processor.
+# the bigger f16 cache for a model that runs on the processor. Metal has not been measured: its
+# q8_0 is taken over from Vulkan until it is (before macOS ships, ADR 0023, D8).
 CONTEXT_TOKENS = 16384
 CACHE_TYPE = {"cpu": "f16", "vulkan": "q8_0", "metal": "q8_0"}
 # Set here rather than left to llama.cpp's defaults (measured at b12111: 4 slots and an 8 GiB
@@ -52,8 +53,8 @@ PROMPT_CACHE_MIB = 1024
 # Tokens the GPU build reads in one step (``-b``/``-ub``). Bigger steps read a model that is
 # partly in system memory much faster (Sage on an 8 GB card: 235 tokens a second at 512, 823 at
 # 4096) but take more card memory, which can push a model off the card. ``fit.step_size`` picks
-# 512, 2048 or 4096 per model and computer. The CPU build gains nothing from them and keeps the
-# default.
+# 512, 2048 or 4096 per model and computer, and always 512 on Metal, where bigger steps have not
+# been measured. The CPU build gains nothing from them and keeps the default.
 DEFAULT_STEP = 512
 
 

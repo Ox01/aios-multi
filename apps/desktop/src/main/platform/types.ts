@@ -29,12 +29,12 @@ export interface DesktopPlatform {
   readonly id: string;
   /** True only for an OS AIOS ships for. The installed app refuses to start on any other. */
   readonly shipped: boolean;
-  /** True where a package marked as a test build may start before the OS ships (ADR 0023; as
+  /** True where a package marked as a test build may start before the OS ships (ADR 0024; as
    * `test_build` in build/targets.json). Elsewhere the mark in the package changes nothing. */
   readonly allowsTestBuilds: boolean;
   /** True: the app checks its signed update feed. False: no update check runs and the feed is
    * never contacted; a newer version is installed by hand (Linux, P6; macOS until its builds are
-   * signed, ADR 0023 D2). */
+   * signed, ADR 0024 D2). */
   readonly updates: boolean;
   /** The "could not start" text when the backend found the OS key store locked or missing. */
   readonly keyStoreUnavailable: string;

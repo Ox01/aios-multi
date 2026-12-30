@@ -1,4 +1,4 @@
-"""CI covers the build targets (ADR 0023), and the required checks name jobs that exist.
+"""CI covers the build targets (ADR 0024), and the required checks name jobs that exist.
 
 ci.yml calls .github/workflows/engines.yml and package.yml once per target, as jobs named
 "<target> engines" and "<target> package".
@@ -17,7 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 CI = (WORKFLOWS / "ci.yml").read_text("utf-8")
-# Every workflow that runs per-target jobs (macOS runs in its own workflow, ADR 0023).
+# Every workflow that runs per-target jobs (macOS runs in its own workflow, ADR 0024).
 TARGET_WORKFLOWS = CI + (WORKFLOWS / "macos.yml").read_text("utf-8")
 RULESET = json.loads((ROOT / "tools" / "github" / "main-ruleset.json").read_text("utf-8"))
 PACKAGE = yaml.safe_load((WORKFLOWS / "package.yml").read_text("utf-8"))["jobs"]
@@ -85,7 +85,7 @@ def test_github_outputs(targets: ModuleType) -> None:
 
 
 def test_macos_ci_is_its_own_workflow_and_ci_ignores_labels(targets: ModuleType) -> None:
-    """Labelling a pull request must not restart ci.yml (ADR 0023): only macos.yml listens."""
+    """Labelling a pull request must not restart ci.yml (ADR 0024): only macos.yml listens."""
     assert not re.search(r"types: \[.*\blabeled\b", CI)  # ci.yml does not run on labelling
     assert not re.search(r"runs-on: macos", CI)  # and runs nothing on macOS
     assert ("macos-arm64", "engines") in target_jobs() and (
@@ -96,7 +96,7 @@ def test_macos_ci_is_its_own_workflow_and_ci_ignores_labels(targets: ModuleType)
 
 def test_release_builds_with_the_same_workflows_as_ci() -> None:
     """release.yml reuses engines.yml and package.yml (with signing on), so a release is built
-    and tested exactly as CI builds it, and never by a copy of its own (ADR 0023)."""
+    and tested exactly as CI builds it, and never by a copy of its own (ADR 0024)."""
     release = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
     assert "uses: ./.github/workflows/engines.yml" in release
     assert re.search(r"uses: ./.github/workflows/package.yml\n\s+with: \{[^}]*sign: true", release)
@@ -107,7 +107,7 @@ def test_release_builds_with_the_same_workflows_as_ci() -> None:
 
 def test_macos_cross_os_runs_only_after_the_mac_made_its_packages() -> None:
     """A macOS checks job GitHub cancelled for want of a runner made no packages: the jobs that
-    open them must not run then, or they fail on a missing artefact (ADR 0023)."""
+    open them must not run then, or they fail on a missing artefact (ADR 0024)."""
     macos = yaml.safe_load((WORKFLOWS / "macos.yml").read_text("utf-8"))["jobs"]
     condition = macos["cross-os"]["if"]
     assert "needs.checks.result == 'success'" in condition
@@ -116,7 +116,7 @@ def test_macos_cross_os_runs_only_after_the_mac_made_its_packages() -> None:
 
 
 def test_a_test_build_is_started_before_it_is_handed_out(targets: ModuleType) -> None:
-    """CI starts the programs of a packaged test build (ADR 0023), and uploads the package only
+    """CI starts the programs of a packaged test build (ADR 0024), and uploads the package only
     after that."""
     assert PACKAGE["target"]["outputs"]["test_build"] == "${{ steps.t.outputs.test_build }}"
     steps = PACKAGE["package"]["steps"]

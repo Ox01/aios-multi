@@ -44,7 +44,7 @@ app.whenReady().then(async () => {
   if (!primary) return;
   // The installed app runs only on an OS AIOS ships for. Development builds may run elsewhere so
   // the code can be worked on, and so may a test build of a port where the platform allows them
-  // (ADR 0023), which says so at every start.
+  // (ADR 0024), which says so at every start.
   const testBuild = app.isPackaged && !currentPlatform().shipped;
   if (testBuild && !(currentPlatform().allowsTestBuilds && isTestBuild())) {
     dialog.showErrorBox("AIOS", UNSUPPORTED_MESSAGE);

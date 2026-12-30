@@ -27,7 +27,7 @@ let home = "";
 let logs = "";
 
 vi.mock("electron", () => ({ app, dialog, BrowserWindow: { getAllWindows: () => [] }, Menu: {} }));
-let marked = false; // the package carries the mark of a test build of a port (ADR 0023)
+let marked = false; // the package carries the mark of a test build of a port (ADR 0024)
 vi.mock("../../src/main/testBuild.js", () => ({ isTestBuild: () => marked, TEST_BUILD_NOTICE: { message: "test build" } }));
 vi.mock("../../src/main/platform/index.js", () => ({ currentPlatform: () => platform, UNSUPPORTED_MESSAGE: "no" }));
 vi.mock("../../src/main/backend/spawn.js", () => ({ startBackend, stopBackend: async () => undefined }));

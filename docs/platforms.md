@@ -3,7 +3,7 @@
 AIOS ships for **Windows 10 and 11**. The **Linux port** (Ubuntu Desktop 24.04 and 26.04 LTS,
 x86_64, one `.deb`; AIOS for Linux Requirements v1.0 and [ADR 0019](adr/0019-linux-port.md)) is
 written in every layer and waits for its security review (B14). **macOS** (Apple silicon) is being
-ported from the same repository ([ADR 0023](adr/0023-build-targets.md)). Everything that depends
+ported from the same repository ([ADR 0024](adr/0024-build-targets.md)). Everything that depends
 on the operating system lives in two kinds of place, and tests fail if it appears anywhere else:
 
 - **Platform layers**, one per language, for the code that runs (ADR 0013).

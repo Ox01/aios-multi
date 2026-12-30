@@ -1,9 +1,9 @@
-"""macOS on Apple silicon: being ported, not shipped yet (ADR 0023).
+"""macOS on Apple silicon: being ported, not shipped yet (ADR 0024).
 
 Data in ~/Library/Application Support/AIOS, private to the user (mode 0700, umask 077), keys in
 the login Keychain, hardware from sysctl (``hardware``), the GPU build is Metal. Child processes
 start as ``posix`` says. Nothing ends them yet when the backend is killed outright: the base job
-does nothing, and orphans are ended at the next start (IPC-52; IPC-50 on macOS is ADR 0023, D1).
+does nothing, and orphans are ended at the next start (IPC-52; IPC-50 on macOS is ADR 0024, D1).
 """
 
 import os
@@ -19,7 +19,7 @@ __all__ = ["MacOSPlatform"]
 class MacOSPlatform(PosixPlatform):
     id = "macos"
     shipped = False
-    allows_test_builds = True  # ADR 0023: testers may start it before it ships
+    allows_test_builds = True  # ADR 0024: testers may start it before it ships
     keyring_backend = "keyring.backends.macOS.Keyring"
     gpu_build = "metal"
     gpu_shares_memory = True  # Apple silicon: the graphics processor uses the system memory

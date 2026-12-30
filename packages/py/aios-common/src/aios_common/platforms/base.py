@@ -69,7 +69,7 @@ class Platform(ABC):
     id: str
     #: True only for an OS AIOS ships for. A non-shipped platform may run dev tools and CI only.
     shipped: bool
-    #: True where a package marked as a test build may start before the OS ships (ADR 0023; as
+    #: True where a package marked as a test build may start before the OS ships (ADR 0024; as
     #: ``test_build`` in build/targets.json). Elsewhere the mark in the package changes nothing.
     allows_test_builds: bool = False
     #: ``module.Class`` of the keyring backend the shipped app must use (no plaintext fallback).

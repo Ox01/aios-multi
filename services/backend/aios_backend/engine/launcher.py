@@ -39,7 +39,7 @@ FIXED_FLAGS = (
 # against 24.7 tokens a second with 12k tokens in the conversation). On a graphics card the
 # type makes no difference to speed and q8_0 takes about half the memory. ``fit.py`` counts
 # the bigger f16 cache for a model that runs on the processor. Metal has not been measured: its
-# q8_0 is taken over from Vulkan until it is (before macOS ships, ADR 0023, D8).
+# q8_0 is taken over from Vulkan until it is (before macOS ships, ADR 0024, D8).
 CONTEXT_TOKENS = 16384
 CACHE_TYPE = {"cpu": "f16", "vulkan": "q8_0", "metal": "q8_0"}
 # Set here rather than left to llama.cpp's defaults (measured at b12111: 4 slots and an 8 GiB

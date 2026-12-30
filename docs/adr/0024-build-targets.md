@@ -1,4 +1,4 @@
-# ADR 0023 — Build targets: one repository for every operating system
+# ADR 0024 — Build targets: one repository for every operating system
 
 **Status:** proposed · **Date:** 2026-12-07 · **Amends:** [ADR 0013](0013-platform-layer.md)
 

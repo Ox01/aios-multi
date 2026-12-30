@@ -458,7 +458,7 @@ def test_unified_memory_uses_the_graphics_processor_where_a_model_fits(ram_gb: i
 def test_unified_memory_keeps_the_default_step(entry_id: str, card: int) -> None:
     """Bigger steps were measured on Vulkan only, where the part of a model in system memory is
     copied to the card in every step. Shared memory needs no such copy, so until Metal is measured
-    (ADR 0023, D8) they would only take memory: the engine reads 512 tokens in a step."""
+    (ADR 0024, D8) they would only take memory: the engine reads 512 tokens in a step."""
     e = entry(entry_id)
     assert e.card_step_bytes  # the catalogue does list bigger steps for it
     x = one(apple(64, card_free_bytes=card), e)

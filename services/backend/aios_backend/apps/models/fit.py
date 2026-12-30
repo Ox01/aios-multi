@@ -244,7 +244,7 @@ def _estimate(entry: Entry, m: Machine, s: _Speeds, installed: frozenset[str]) -
     ``STEP_WRITING_LOSS`` of the speed at the default step. With unified memory (Metal) always at
     the default step: bigger ones were measured on Vulkan only, where they save copying the part
     of the model in system memory to the card. Shared memory needs no such copy, so they would
-    likely only take memory. To be measured before macOS ships (ADR 0023, D8)."""
+    likely only take memory. To be measured before macOS ships (ADR 0024, D8)."""
     base = _at_step(entry, m, s, installed, 0)
     if m.unified or base.runs_on not in ("card", "split") or not base.tokens_per_second:
         return base

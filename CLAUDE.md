@@ -76,3 +76,6 @@ TypeScript (eslint, `packages/ts/config`):
   the only shipped target; Linux (Ubuntu) and macOS are not shipped until their security review.
   Guard tests enforce it.
 - Security-relevant paths (see `.github/CODEOWNERS`) need the technical reviewer.
+- Changes to the engine, the prompt or background requests to the local model follow
+  [docs/local-inference-and-chat.md](docs/local-inference-and-chat.md) (stable prompt start,
+  `giving_way`, counted and capped prompt text, measured engine flags).
